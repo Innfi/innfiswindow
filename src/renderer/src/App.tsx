@@ -1,4 +1,4 @@
-import { Pencil, Settings } from "lucide-react"
+import { PanelLeftClose, PanelLeftOpen, Pencil, Settings } from "lucide-react"
 import { Suspense, useCallback, useEffect, useRef, useState } from "react"
 
 import { ThemePicker } from "../components/ThemePicker"
@@ -46,6 +46,8 @@ function App(): JSX.Element {
   const setContextAlias = useAppStore((s) => s.setContextAlias)
   const settingsOpen = useAppStore((s) => s.settingsOpen)
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen)
+  const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed)
+  const toggleSidebarCollapsed = useAppStore((s) => s.toggleSidebarCollapsed)
   const [aliasPopoverOpen, setAliasPopoverOpen] = useState(false)
   const [aliasInput, setAliasInput] = useState("")
   const aliasInputRef = useRef<HTMLInputElement>(null)
@@ -105,6 +107,34 @@ function App(): JSX.Element {
     }, 30000)
     return () => window.clearInterval(id)
   }, [runAwsCredCheck, runConnectionCheck])
+
+  // Ctrl/Cmd+B folds the tree sidebar, as in most editors. Not while typing:
+  // the shell drawer (xterm) and YAML editor take keys through a textarea,
+  // and Ctrl+B means something there (readline, tmux prefix).
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      const target = e.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return
+      }
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.shiftKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === "b"
+      ) {
+        e.preventDefault()
+        toggleSidebarCollapsed()
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [toggleSidebarCollapsed])
 
   // Apply theme on mount and whenever themeId or colorScheme changes
   useEffect(() => {
@@ -271,9 +301,34 @@ function App(): JSX.Element {
           {/* Tree + content row */}
           <div className="flex flex-1 overflow-hidden">
             {/* Left sidebar */}
-            <div className="w-60 shrink-0 border-r h-full overflow-y-auto">
-              <TreeView />
-            </div>
+            {sidebarCollapsed ? (
+              <div className="flex w-8 shrink-0 flex-col items-center border-r h-full pt-1">
+                <button
+                  onClick={toggleSidebarCollapsed}
+                  className="rounded p-1 hover:bg-muted"
+                  aria-label="Expand sidebar"
+                  title="Expand sidebar (Ctrl+B)"
+                >
+                  <PanelLeftOpen className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex w-60 shrink-0 flex-col border-r h-full">
+                <div className="flex shrink-0 justify-end px-1 pt-1">
+                  <button
+                    onClick={toggleSidebarCollapsed}
+                    className="rounded p-1 hover:bg-muted"
+                    aria-label="Collapse sidebar"
+                    title="Collapse sidebar (Ctrl+B)"
+                  >
+                    <PanelLeftClose className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="flex-1 overflow-y-auto">
+                  <TreeView />
+                </div>
+              </div>
+            )}
 
             {/* Main content */}
             <div className="flex-1 overflow-hidden">

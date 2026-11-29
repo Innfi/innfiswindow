@@ -318,6 +318,9 @@ interface AppState {
   unreadErrorCount: number
   /** Whether the Settings dialog is open. Not persisted. */
   settingsOpen: boolean
+  /** Whether the left tree sidebar is folded to a narrow strip. */
+  sidebarCollapsed: boolean
+  toggleSidebarCollapsed: () => void
   setSettingsOpen: (open: boolean) => void
   setSelectedResourceType: (type: ResourceType | null) => void
   setCustomResourceTarget: (target: CustomResourceTarget | null) => void
@@ -396,6 +399,9 @@ export const useAppStore = create<AppState>()(
       globalErrors: [],
       unreadErrorCount: 0,
       settingsOpen: false,
+      sidebarCollapsed: false,
+      toggleSidebarCollapsed: () =>
+        set({ sidebarCollapsed: !get().sidebarCollapsed }),
       setSettingsOpen: (open) => set({ settingsOpen: open }),
       setSelectedResourceType: (type) =>
         set({
@@ -803,6 +809,7 @@ export const useAppStore = create<AppState>()(
         themeId: state.themeId,
         refreshInterval: state.refreshInterval,
         collapsedSections: state.collapsedSections,
+        sidebarCollapsed: state.sidebarCollapsed,
         alertMutes: state.alertMutes,
         contextStates: state.contextStates,
         contextNamespaces: state.contextNamespaces,
