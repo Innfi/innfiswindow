@@ -1534,3 +1534,75 @@ export interface ResourceRelations {
    *  what the cluster holds. */
   truncated: boolean
 }
+
+// ---------------------------------------------------------------------------
+// connection-trace.ts
+// ---------------------------------------------------------------------------
+
+/** How bad one finding is. `fail` means traffic cannot get through this hop;
+ *  `warn` means it may, but something is off enough to look at. */
+export type TraceStatus = "ok" | "warn" | "fail"
+
+export interface TraceCheck {
+  status: TraceStatus
+  message: string
+}
+
+/** One selector key a pod got wrong: the value the Service asks for and the
+ *  one the pod carries, `null` when the pod lacks the key entirely. */
+export interface TraceLabelMismatch {
+  key: string
+  expected: string
+  actual: string | null
+}
+
+/** A pod the selector *almost* picks — it shares at least one selector key —
+ *  with the keys that kept it out. The usual typo-in-a-label answer. */
+export interface TraceNearMiss {
+  pod: string
+  mismatches: TraceLabelMismatch[]
+}
+
+/** A pod the selector picks, and whether traffic can actually reach it. */
+export interface TracePod {
+  name: string
+  ready: boolean
+  /** `null` when the EndpointSlices could not be read. */
+  inEndpoints: boolean | null
+  status: TraceStatus
+  checks: TraceCheck[]
+}
+
+/** One Service as a backend: reached through an Ingress path, or one port of
+ *  the Service being traced on its own. */
+export interface TraceBackend {
+  /** Where traffic enters this hop: `example.com/api`, `default backend`, or
+   *  `port 80/TCP` when the Service itself is the trace root. */
+  route: string
+  service: string
+  /** The Service port as the referrer names it — a number or a port name. */
+  port: string
+  /** The resolved `targetPort`, `null` when the Service port did not
+   *  resolve. */
+  targetPort: string | null
+  selector: Record<string, string>
+  status: TraceStatus
+  checks: TraceCheck[]
+  pods: TracePod[]
+  nearMisses: TraceNearMiss[]
+}
+
+/** Ingress → Service → EndpointSlice → Pod, hop by hop, with the reason for
+ *  every link that does not hold. */
+export interface ConnectionTrace {
+  kind: "Ingress" | "Service"
+  name: string
+  namespace: string
+  status: TraceStatus
+  /** Checks on the root object itself — an Ingress's class, address and TLS
+   *  secrets. Empty for a Service root. */
+  checks: TraceCheck[]
+  backends: TraceBackend[]
+  /** Lookups that failed; the trace is still shown, flagged as partial. */
+  errors: string[]
+}

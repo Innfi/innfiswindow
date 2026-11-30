@@ -120,6 +120,7 @@ export const api = {
     createIngress: call("k8s:ingress:create"),
     updateIngress: call("k8s:ingress:update"),
     listIngressClasses: call("k8s:ingressclasses:list"),
+    traceConnection: call("k8s:connection:trace"),
     listNetworkPolicies: call("k8s:networkpolicies:list"),
     getNetworkPolicy: call("k8s:networkpolicy:get"),
     listEndpoints: call("k8s:endpoints:list"),

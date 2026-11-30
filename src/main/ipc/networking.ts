@@ -15,6 +15,7 @@ import {
   listServices,
   replaceIngressFromYaml,
   replaceServiceFromYaml,
+  traceConnection,
 } from "../k8s-handlers"
 import { GetContextClients } from "./context-clients"
 
@@ -62,6 +63,24 @@ export function registerNetworkingHandlers(
       listIngressClasses(
         getContextClients(args?.contextName).networkingV1,
         args?.labelSelector,
+      ),
+  )
+  ipcMain.handle(
+    "k8s:connection:trace",
+    (
+      _e,
+      args: {
+        contextName?: string
+        kind: "Ingress" | "Service"
+        namespace: string
+        name: string
+      },
+    ) =>
+      traceConnection(
+        getContextClients(args.contextName),
+        args.kind,
+        args.namespace,
+        args.name,
       ),
   )
   ipcMain.handle(

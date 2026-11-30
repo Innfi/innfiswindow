@@ -11,12 +11,22 @@ import {
   V1NetworkPolicy,
   V1NetworkPolicyPeer,
   V1NetworkPolicyPort,
+  V1Pod,
   V1Service,
 } from "@kubernetes/client-node"
 
+import {
+  ingressClassChecks,
+  traceBackend,
+  TracePodInput,
+  TraceServiceInput,
+  TraceSliceInput,
+  worstStatus,
+} from "../../shared/connection-trace"
 import { toResourceRef } from "./ref"
 import { toIso } from "./time"
 import {
+  ConnectionTrace,
   EndpointAddress,
   EndpointInfo,
   EndpointSliceEndpoint,
@@ -33,6 +43,9 @@ import {
   NetworkPolicySummary,
   ResourceRef,
   ServiceInfo,
+  TraceBackend,
+  TraceCheck,
+  TraceStatus,
 } from "./types"
 
 export interface ServicePort {
@@ -549,5 +562,335 @@ export async function getNetworkPolicy(
     egressRules: (np.spec?.egress ?? []).map((rule) =>
       mapNetworkPolicyRule(rule.to ?? [], rule.ports ?? []),
     ),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Connection trace
+// ---------------------------------------------------------------------------
+
+/** Clients the trace reads through; `ApiClients` satisfies this. */
+export interface TraceClients {
+  coreV1: CoreV1Api
+  discoveryV1: DiscoveryV1Api
+  networkingV1: NetworkingV1Api
+}
+
+/** Pods read per namespace. Near misses need pods the selector does *not*
+ *  pick, so this is a plain namespace list rather than a selector query. */
+const TRACE_POD_LIMIT = 500
+
+function toTraceService(svc: V1Service): TraceServiceInput {
+  return {
+    name: svc.metadata?.name ?? "",
+    type: svc.spec?.type ?? "ClusterIP",
+    externalName: svc.spec?.externalName,
+    selector: svc.spec?.selector ?? {},
+    ports: (svc.spec?.ports ?? []).map((p) => ({
+      name: p.name,
+      port: p.port,
+      protocol: p.protocol ?? "TCP",
+      targetPort: p.targetPort,
+    })),
+  }
+}
+
+function toTracePod(pod: V1Pod): TracePodInput {
+  return {
+    name: pod.metadata?.name ?? "",
+    labels: pod.metadata?.labels ?? {},
+    ready: (pod.status?.conditions ?? []).some(
+      (c) => c.type === "Ready" && c.status === "True",
+    ),
+    terminating: Boolean(pod.metadata?.deletionTimestamp),
+    phase: pod.status?.phase ?? "",
+    containerPorts: (pod.spec?.containers ?? []).flatMap((c) =>
+      (c.ports ?? []).map((p) => ({
+        name: p.name,
+        containerPort: p.containerPort,
+      })),
+    ),
+  }
+}
+
+function toTraceSlice(slice: V1EndpointSlice): TraceSliceInput {
+  return {
+    serviceName: slice.metadata?.labels?.["kubernetes.io/service-name"] ?? "",
+    endpoints: (slice.endpoints ?? []).flatMap((e) =>
+      e.addresses.map((address) => ({
+        podName: e.targetRef?.kind === "Pod" ? e.targetRef.name : undefined,
+        address,
+        // An unset `ready` means ready, per the EndpointSlice API.
+        ready: e.conditions?.ready !== false,
+      })),
+    ),
+  }
+}
+
+/** A backend whose Service could not be judged, for a reason given. */
+function untracedBackend(
+  route: string,
+  service: string,
+  port: string,
+  status: TraceStatus,
+  message: string,
+): TraceBackend {
+  return {
+    route,
+    service,
+    port,
+    targetPort: null,
+    selector: {},
+    status,
+    checks: [{ status, message }],
+    pods: [],
+    nearMisses: [],
+  }
+}
+
+async function tlsSecretCheck(
+  coreV1: CoreV1Api,
+  namespace: string,
+  secretName: string,
+): Promise<TraceCheck> {
+  const found = await coreV1.listNamespacedSecret({
+    namespace,
+    fieldSelector: `metadata.name=${secretName}`,
+  })
+  const secret = found.items[0]
+  if (!secret) {
+    return {
+      status: "fail",
+      message: `TLS secret "${secretName}" does not exist`,
+    }
+  }
+  if (secret.type !== "kubernetes.io/tls") {
+    return {
+      status: "warn",
+      message: `TLS secret "${secretName}" is type ${secret.type ?? "Opaque"}, not kubernetes.io/tls`,
+    }
+  }
+  return { status: "ok", message: `TLS secret "${secretName}"` }
+}
+
+/**
+ * Traces an Ingress or a Service down to its pods: every Service backend, the
+ * port it names, the pods its selector picks (or nearly picks), and whether
+ * those pods made it into the EndpointSlices. A failed read is recorded in
+ * `errors` and costs only the checks that needed it.
+ */
+export async function traceConnection(
+  clients: TraceClients,
+  kind: "Ingress" | "Service",
+  namespace: string,
+  name: string,
+): Promise<ConnectionTrace> {
+  const errors: string[] = []
+  const attempt = async <T>(
+    label: string,
+    fn: () => Promise<T>,
+  ): Promise<T | null> => {
+    try {
+      return await fn()
+    } catch (err) {
+      errors.push(
+        `${label}: ${err instanceof Error ? err.message : String(err)}`,
+      )
+      return null
+    }
+  }
+
+  const [services, podList, sliceList] = await Promise.all([
+    attempt("services", () =>
+      clients.coreV1.listNamespacedService({ namespace }),
+    ),
+    attempt("pods", () =>
+      clients.coreV1.listNamespacedPod({ namespace, limit: TRACE_POD_LIMIT }),
+    ),
+    attempt("endpoint slices", () =>
+      clients.discoveryV1.listNamespacedEndpointSlice({ namespace }),
+    ),
+  ])
+  const serviceByName = new Map(
+    (services?.items ?? []).map((s) => [s.metadata?.name ?? "", s]),
+  )
+  const pods = (podList?.items ?? []).map(toTracePod)
+  const podsTruncated = Boolean(podList?.metadata?._continue)
+  const slices = sliceList ? sliceList.items.map(toTraceSlice) : null
+
+  const backendFor = (
+    route: string,
+    serviceName: string,
+    port: number | string,
+  ): TraceBackend => {
+    // Without the Service list, "missing" is unknowable; say that instead.
+    if (!services) {
+      return untracedBackend(
+        route,
+        serviceName,
+        String(port),
+        "warn",
+        "Services could not be read",
+      )
+    }
+    const svc = serviceByName.get(serviceName)
+    return traceBackend({
+      route,
+      serviceName,
+      port,
+      service: svc ? toTraceService(svc) : null,
+      pods,
+      slices,
+      podsTruncated,
+    })
+  }
+
+  const checks: TraceCheck[] = []
+  const backends: TraceBackend[] = []
+
+  if (kind === "Service") {
+    const svc = serviceByName.get(name)
+    const ports = svc?.spec?.ports ?? []
+    if (!services) {
+      // Nothing to trace; the error says why.
+    } else if (!svc) {
+      backends.push(
+        untracedBackend(
+          "service",
+          name,
+          "",
+          "fail",
+          `Service "${name}" does not exist`,
+        ),
+      )
+    } else if (svc.spec?.type === "ExternalName") {
+      backends.push(backendFor("service", name, ports[0]?.port ?? 0))
+    } else if (ports.length === 0) {
+      backends.push(
+        untracedBackend(
+          "service",
+          name,
+          "",
+          "fail",
+          "Service declares no ports",
+        ),
+      )
+    } else {
+      for (const p of ports) {
+        backends.push(
+          backendFor(
+            `port ${p.port}/${p.protocol ?? "TCP"}${p.name ? ` (${p.name})` : ""}`,
+            name,
+            p.port,
+          ),
+        )
+      }
+    }
+  } else {
+    const ingress = await attempt("ingress", () =>
+      clients.networkingV1.readNamespacedIngress({ name, namespace }),
+    )
+    if (ingress) {
+      const classes = await attempt("ingress classes", () =>
+        clients.networkingV1.listIngressClass(),
+      )
+      checks.push(
+        ...ingressClassChecks({
+          className: ingress.spec?.ingressClassName ?? "",
+          legacyClass:
+            ingress.metadata?.annotations?.["kubernetes.io/ingress.class"] ??
+            "",
+          classes: classes
+            ? classes.items.map((c) => ({
+                name: c.metadata?.name ?? "",
+                isDefault:
+                  c.metadata?.annotations?.[
+                    DEFAULT_INGRESS_CLASS_ANNOTATION
+                  ] === "true",
+                controller: c.spec?.controller ?? "",
+              }))
+            : null,
+        }),
+      )
+
+      const lb = ingress.status?.loadBalancer?.ingress ?? []
+      checks.push(
+        lb.length > 0
+          ? {
+              status: "ok",
+              message: `Address ${lb.map((i) => i.ip || i.hostname).join(", ")}`,
+            }
+          : {
+              status: "warn",
+              message:
+                "No address yet — the controller has not admitted it, or is still provisioning",
+            },
+      )
+
+      for (const tls of ingress.spec?.tls ?? []) {
+        const secretName = tls.secretName
+        if (!secretName) continue
+        const result = await attempt(`TLS secret ${secretName}`, () =>
+          tlsSecretCheck(clients.coreV1, namespace, secretName),
+        )
+        if (result) checks.push(result)
+      }
+
+      const fallback = ingress.spec?.defaultBackend
+      if (fallback?.service) {
+        backends.push(
+          backendFor(
+            "default backend",
+            fallback.service.name,
+            fallback.service.port?.number ?? fallback.service.port?.name ?? "",
+          ),
+        )
+      } else if (fallback?.resource) {
+        checks.push({
+          status: "warn",
+          message: `Default backend is a ${fallback.resource.kind} resource — not traced`,
+        })
+      }
+      for (const rule of ingress.spec?.rules ?? []) {
+        for (const path of rule.http?.paths ?? []) {
+          const route = `${rule.host || "*"}${path.path ?? "/"}`
+          const svc = path.backend.service
+          if (svc) {
+            backends.push(
+              backendFor(
+                route,
+                svc.name,
+                svc.port?.number ?? svc.port?.name ?? "",
+              ),
+            )
+          } else if (path.backend.resource) {
+            checks.push({
+              status: "warn",
+              message: `${route} routes to a ${path.backend.resource.kind} resource — not traced`,
+            })
+          }
+        }
+      }
+      if (backends.length === 0 && !fallback) {
+        checks.push({
+          status: "fail",
+          message: "No rules and no default backend — routes nothing",
+        })
+      }
+    }
+  }
+
+  return {
+    kind,
+    name,
+    namespace,
+    status: worstStatus([
+      ...checks.map((c) => c.status),
+      ...backends.map((b) => b.status),
+      ...(errors.length > 0 ? (["warn"] as TraceStatus[]) : []),
+    ]),
+    checks,
+    backends,
+    errors,
   }
 }

@@ -19,6 +19,7 @@ import { ResourceTitle } from "../../components/ui/ResourceTitle"
 import { cn, filterAnnotations, filterEntries } from "../../lib/utils"
 import { useAppStore } from "../../store/app.store"
 import { K8sEndpoint, K8sService, K8sServicePort } from "../types/k8s"
+import { ConnectionTraceSection } from "./ConnectionTraceSection"
 import { RelatedResourcesSection } from "./RelatedResourcesSection"
 import { ResourceEventsSection } from "./ResourceEventsSection"
 
@@ -249,6 +250,13 @@ function DetailPanel({
           ))}
         </CollapsibleSection>
       )}
+
+      <ConnectionTraceSection
+        kind="Service"
+        namespace={svc.namespace}
+        name={svc.name}
+        collapsibleId="service.trace"
+      />
 
       {/* Labels */}
       {labelEntries.length > 0 && (

@@ -131,3 +131,7 @@ export type K8sApiResourceCatalog = Shared.ApiResourceCatalog
 export type DryRunResult = Shared.DryRunResult
 export type K8sRelatedResource = Shared.RelatedResource
 export type K8sResourceRelations = Shared.ResourceRelations
+export type K8sConnectionTrace = Shared.ConnectionTrace
+export type K8sTraceBackend = Shared.TraceBackend
+export type K8sTraceCheck = Shared.TraceCheck
+export type K8sTraceStatus = Shared.TraceStatus

@@ -20,6 +20,7 @@ import type {
   ClusterRoleSummary,
   ConfigMapInfo,
   ConfigMapSummary,
+  ConnectionTrace,
   ContextInfo,
   CRDInfo,
   CronJobInfo,
@@ -509,6 +510,10 @@ export interface IpcInvokeMap {
     ApplyResult
   >
   "k8s:ingressclasses:list": Call<[args?: ClusterListArgs], IngressClassInfo[]>
+  "k8s:connection:trace": Call<
+    [args: ObjectArgs & { kind: "Ingress" | "Service" }],
+    ConnectionTrace
+  >
   "k8s:networkpolicies:list": Call<[args?: ListArgs], NetworkPolicySummary[]>
   "k8s:networkpolicy:get": Call<[args: ObjectArgs], NetworkPolicyInfo>
   "k8s:endpoints:list": Call<[args?: ListArgs], EndpointSummary[]>

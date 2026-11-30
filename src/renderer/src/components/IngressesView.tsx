@@ -21,6 +21,7 @@ import {
   K8sIngressSummary,
   K8sIngressTLS,
 } from "../types/k8s"
+import { ConnectionTraceSection } from "./ConnectionTraceSection"
 import { RelatedResourcesSection } from "./RelatedResourcesSection"
 import { ResourceEventsSection } from "./ResourceEventsSection"
 
@@ -218,6 +219,13 @@ function DetailPanel({
           </div>
         )}
       </CollapsibleSection>
+
+      <ConnectionTraceSection
+        kind="Ingress"
+        namespace={item.namespace}
+        name={item.name}
+        collapsibleId="ingress.trace"
+      />
 
       {/* Labels */}
       {labelEntries.length > 0 && (
