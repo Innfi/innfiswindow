@@ -1,8 +1,9 @@
-import { ChevronDown, ChevronRight } from "lucide-react"
+import { Cable, ChevronDown, ChevronRight } from "lucide-react"
 import { useEffect, useState } from "react"
 import * as Collapsible from "@radix-ui/react-collapsible"
 
 import { cn } from "../../lib/utils"
+import { SsmTunnelDialog } from "../../src/components/SsmTunnelDialog"
 import { K8sContext } from "../../src/types/k8s"
 import type { ResourceType } from "../../src/types/resource"
 import { useAppStore } from "../../store/app.store"
@@ -132,6 +133,15 @@ export function TreeView(): JSX.Element {
   const cleanupContextStates = useAppStore((s) => s.cleanupContextStates)
   const openViewTab = useAppStore((s) => s.openViewTab)
   const contextAliases = useAppStore((s) => s.contextAliases)
+  const [ssmContext, setSsmContext] = useState<string | null>(null)
+  const [ssmConfigured, setSsmConfigured] = useState<Set<string>>(new Set())
+
+  useEffect(() => {
+    window.api.ssm
+      .listTunnels()
+      .then((names) => setSsmConfigured(new Set(names)))
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     window.api.k8s
@@ -201,30 +211,54 @@ export function TreeView(): JSX.Element {
           open={openContexts[ctx.name]}
           onOpenChange={() => toggleContext(ctx.name)}
         >
-          <Collapsible.Trigger asChild>
-            <button className="flex w-full items-center gap-1 px-3 py-1.5 text-xs font-bold hover:bg-accent">
-              {openContexts[ctx.name] ? (
-                <ChevronDown className="h-3.5 w-3.5 shrink-0" />
-              ) : (
-                <ChevronRight className="h-3.5 w-3.5 shrink-0" />
-              )}
-              <span
-                className="flex-1 truncate text-left font-mono"
-                title={contextAliases[ctx.name] ? ctx.name : undefined}
-              >
-                {contextAliases[ctx.name] ?? ctx.name}
-              </span>
-              <span
-                className={cn(
-                  "ml-1 shrink-0 rounded px-1 py-0.5 text-[10px] font-medium",
-                  clusterTypeBadgeClass[ctx.clusterType] ??
-                    clusterTypeBadgeClass.Local,
+          <div className="group flex items-center hover:bg-accent">
+            <Collapsible.Trigger asChild>
+              <button className="flex min-w-0 flex-1 items-center gap-1 py-1.5 pl-3 text-xs font-bold">
+                {openContexts[ctx.name] ? (
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0" />
                 )}
+                <span
+                  className="flex-1 truncate text-left font-mono"
+                  title={contextAliases[ctx.name] ? ctx.name : undefined}
+                >
+                  {contextAliases[ctx.name] ?? ctx.name}
+                </span>
+                <span
+                  className={cn(
+                    "ml-1 shrink-0 rounded px-1 py-0.5 text-[10px] font-medium",
+                    clusterTypeBadgeClass[ctx.clusterType] ??
+                      clusterTypeBadgeClass.Local,
+                  )}
+                >
+                  {ctx.clusterType}
+                </span>
+              </button>
+            </Collapsible.Trigger>
+            {ctx.clusterType === "EKS" ? (
+              <button
+                type="button"
+                className={cn(
+                  "mx-1 shrink-0 rounded p-0.5 hover:bg-background",
+                  ssmConfigured.has(ctx.name)
+                    ? "text-orange-600 dark:text-orange-400"
+                    : "text-muted-foreground opacity-0 focus-visible:opacity-100 group-hover:opacity-100",
+                )}
+                title={
+                  ssmConfigured.has(ctx.name)
+                    ? "SSM tunnel configured — edit"
+                    : "Set up SSM tunnel"
+                }
+                aria-label={`SSM tunnel for ${ctx.name}`}
+                onClick={() => setSsmContext(ctx.name)}
               >
-                {ctx.clusterType}
-              </span>
-            </button>
-          </Collapsible.Trigger>
+                <Cable className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <span className="w-3" />
+            )}
+          </div>
           <Collapsible.Content>
             {groups.map((group) => {
               const groupKey = `${ctx.name}::${group.label}`
@@ -473,6 +507,24 @@ export function TreeView(): JSX.Element {
           ))}
         </Collapsible.Content>
       </Collapsible.Root>
+
+      <SsmTunnelDialog
+        contextName={ssmContext}
+        displayName={
+          ssmContext ? (contextAliases[ssmContext] ?? ssmContext) : undefined
+        }
+        onOpenChange={(open) => {
+          if (!open) setSsmContext(null)
+        }}
+        onChanged={(name, configured) =>
+          setSsmConfigured((prev) => {
+            const next = new Set(prev)
+            if (configured) next.add(name)
+            else next.delete(name)
+            return next
+          })
+        }
+      />
     </div>
   )
 }

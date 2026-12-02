@@ -101,6 +101,7 @@ import type {
   WebhookConfigurationInfo,
   WebhookConfigurationSummary,
 } from "./k8s"
+import type { SsmPreflightResult, SsmTunnelConfig, SsmTunnelSetup } from "./ssm"
 import type {
   WatchClosedMessage,
   WatchEventMessage,
@@ -812,6 +813,19 @@ export interface IpcInvokeMap {
   "aws:iamprincipals:list": Call<
     [args?: ContextArgs],
     AwsRowByKind["iamPrincipals"][]
+  >
+  /** Kubeconfig-derived defaults for `contextName`, and its saved tunnel. */
+  "ssm:tunnel:setup": Call<[args: { contextName: string }], SsmTunnelSetup>
+  /** Context names that have a saved tunnel. */
+  "ssm:tunnel:list": Call<[], string[]>
+  /** Validates and saves; throws with a user-facing message when invalid. */
+  "ssm:tunnel:set": Call<[args: SsmTunnelConfig], SsmTunnelConfig>
+  "ssm:tunnel:delete": Call<[args: { contextName: string }], void>
+  /** Checks the aws CLI, session-manager-plugin, credentials for `profile`,
+   *  and whether the endpoint is reachable without a tunnel. Read-only. */
+  "ssm:preflight:check": Call<
+    [args: { contextName: string; profile: string; region: string }],
+    SsmPreflightResult
   >
   "alarm:evaluate": Call<[args: { rule: AlarmRule }], AlarmEntry[]>
   "helm:repo:add": Call<[args: { name: string; url: string }], MutationResult>

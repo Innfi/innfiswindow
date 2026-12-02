@@ -44,6 +44,7 @@ import { registerPrometheusHandlers } from "./ipc/prometheus"
 import { registerRbacHandlers } from "./ipc/rbac"
 import { registerReferenceHandlers } from "./ipc/references"
 import { registerSocketStreamHandlers } from "./ipc/socket-stream"
+import { registerSsmHandlers } from "./ipc/ssm"
 import { registerStorageHandlers } from "./ipc/storage"
 import { registerWatchHandlers } from "./ipc/watch"
 import { registerWorkloadHandlers } from "./ipc/workload"
@@ -237,6 +238,7 @@ app.whenReady().then(() => {
   registerDiscoveryHandlers(k8sIpc, getKubeConfig)
   registerApplyHandlers(k8sIpc, getKubeConfig)
   registerAwsHandlers(ipcMain, getKubeConfig, getMainWindow)
+  registerSsmHandlers(ipcMain, getKubeConfig)
   registerAlarmHandlers(k8sIpc, getContextClients)
   registerHelmHandlers(ipcMain)
   registerPrometheusHandlers(ipcMain, getKubeConfig)

@@ -275,6 +275,13 @@ export const api = {
     listTransitGateways: call("aws:transitgateways:list"),
     listIamPrincipals: call("aws:iamprincipals:list"),
   },
+  ssm: {
+    getTunnelSetup: call("ssm:tunnel:setup"),
+    listTunnels: call("ssm:tunnel:list"),
+    setTunnel: call("ssm:tunnel:set"),
+    deleteTunnel: call("ssm:tunnel:delete"),
+    preflight: call("ssm:preflight:check"),
+  },
 
   alarm: {
     evaluate: (rule: AlarmRule) => invoke("alarm:evaluate", { rule }),
