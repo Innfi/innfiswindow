@@ -1,10 +1,10 @@
 import { createServer, Server } from "net"
-import { CoreV1Api, KubeConfig, PortForward } from "@kubernetes/client-node"
+import { PortForward } from "@kubernetes/client-node"
 
 export function registerPortForwardHandlers(
   ipcMain: TypedIpcMain,
-  kc: KubeConfig,
-  coreV1Api: CoreV1Api,
+  getKubeConfig: GetKubeConfig,
+  getContextClients: GetContextClients,
 ): void {
   const activePortForwardSessions = new Map<string, { server: Server }>()
 
@@ -13,20 +13,14 @@ export function registerPortForwardHandlers(
     async (
       _e,
       {
+        contextName,
         resourceKind,
         namespace,
         name,
         localPort,
         targetPort,
         sessionId,
-      }: {
-        resourceKind: "Pod" | "Service"
-        namespace: string
-        name: string
-        localPort: number
-        targetPort: number
-        sessionId: string
-      },
+      }: PortForwardArgs,
     ) => {
       try {
         // Clean up any existing session
@@ -40,7 +34,9 @@ export function registerPortForwardHandlers(
 
         // For Service, resolve to a backing pod via endpoints
         if (resourceKind === "Service") {
-          const ep = await coreV1Api.readNamespacedEndpoints({
+          const ep = await getContextClients(
+            contextName,
+          ).coreV1.readNamespacedEndpoints({
             name,
             namespace,
           })
@@ -55,7 +51,7 @@ export function registerPortForwardHandlers(
           namespace = addr.targetRef.namespace ?? namespace
         }
 
-        const forward = new PortForward(kc)
+        const forward = new PortForward(getKubeConfig(contextName))
         const resolvedPodName = podName
         const resolvedNamespace = namespace
         const server = createServer(async (socket) => {
@@ -98,4 +94,6 @@ export function registerPortForwardHandlers(
     },
   )
 }
+import type { PortForwardArgs } from "../../shared/ipc"
+import { GetContextClients, GetKubeConfig } from "./context-clients"
 import { TypedIpcMain } from "./typed-ipc"

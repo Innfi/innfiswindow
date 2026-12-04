@@ -205,6 +205,7 @@ function DrawerPanel({
           resourceKind={tab.resourceKind}
           resourceName={tab.resourceName}
           namespace={tab.namespace}
+          contextName={tab.contextName}
           defaultLocalPort={tab.localPort}
           defaultTargetPort={tab.targetPort}
         />

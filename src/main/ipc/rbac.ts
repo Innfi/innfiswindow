@@ -1,5 +1,3 @@
-import { RbacAuthorizationV1Api } from "@kubernetes/client-node"
-
 import { AccessReviewRequest, AccessSubject } from "../handlers/types"
 import {
   checkAccess,
@@ -12,16 +10,11 @@ import {
   listRoleBindings,
   listRoles,
   listSelfRules,
-  updateClusterRole,
-  updateClusterRoleBinding,
-  updateRole,
-  updateRoleBinding,
 } from "../k8s-handlers"
 import { GetContextClients } from "./context-clients"
 
 export function registerRbacHandlers(
   ipcMain: TypedIpcMain,
-  rbacV1Api: RbacAuthorizationV1Api,
   getContextClients: GetContextClients,
 ): void {
   ipcMain.handle(
@@ -87,49 +80,6 @@ export function registerRbacHandlers(
     "k8s:clusterrole:get",
     (_e, args: { contextName?: string; name: string }) =>
       getClusterRole(getContextClients(args.contextName).rbacV1, args.name),
-  )
-
-  ipcMain.handle(
-    "k8s:role:update",
-    (
-      _e,
-      namespace: string,
-      name: string,
-      rules: Array<{
-        apiGroups: string[]
-        resources: string[]
-        verbs: string[]
-      }>,
-    ) => updateRole(rbacV1Api, namespace, name, rules),
-  )
-  ipcMain.handle(
-    "k8s:clusterrole:update",
-    (
-      _e,
-      name: string,
-      rules: Array<{
-        apiGroups: string[]
-        resources: string[]
-        verbs: string[]
-      }>,
-    ) => updateClusterRole(rbacV1Api, name, rules),
-  )
-  ipcMain.handle(
-    "k8s:rolebinding:update",
-    (
-      _e,
-      namespace: string,
-      name: string,
-      subjects: Array<{ kind: string; name: string; namespace?: string }>,
-    ) => updateRoleBinding(rbacV1Api, namespace, name, subjects),
-  )
-  ipcMain.handle(
-    "k8s:clusterrolebinding:update",
-    (
-      _e,
-      name: string,
-      subjects: Array<{ kind: string; name: string; namespace?: string }>,
-    ) => updateClusterRoleBinding(rbacV1Api, name, subjects),
   )
 
   // Access review. The first two are answered by the API server's authorizer,

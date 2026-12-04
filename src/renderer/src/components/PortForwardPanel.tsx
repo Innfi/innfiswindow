@@ -7,6 +7,7 @@ interface PortForwardPanelProps {
   resourceKind: "Pod" | "Service"
   resourceName: string
   namespace: string
+  contextName?: string
   defaultLocalPort: number
   defaultTargetPort: number
 }
@@ -16,6 +17,7 @@ export function PortForwardPanel({
   resourceKind,
   resourceName,
   namespace,
+  contextName,
   defaultLocalPort,
   defaultTargetPort,
 }: PortForwardPanelProps): JSX.Element {
@@ -39,6 +41,7 @@ export function PortForwardPanel({
     setError(null)
     setStatus(null)
     const result = await window.api.startPortForward({
+      contextName,
       resourceKind,
       namespace,
       name: resourceName,

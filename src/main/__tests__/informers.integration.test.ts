@@ -9,7 +9,11 @@ import {
   setHeaderOptions,
 } from "@kubernetes/client-node"
 
-import { WatchEventMessage, WatchResource } from "../../shared/watch"
+import {
+  WatchEvent,
+  WatchEventMessage,
+  WatchResource,
+} from "../../shared/watch"
 import {
   InformerDeps,
   startWatch,
@@ -50,16 +54,22 @@ function hasKindContext(): boolean {
 
 const kindAvailable = hasKindContext()
 
+type SentEvent = { subId: string } & WatchEvent
+
 /** Stands in for a renderer's WebContents: the informer registry only ever
  *  calls these three. */
 function fakeSender(): {
   sender: WebContents
-  messages: WatchEventMessage[]
+  messages: SentEvent[]
 } {
-  const messages: WatchEventMessage[] = []
+  // Batches are flattened, so a test can look for one event at a time.
+  const messages: SentEvent[] = []
   const sender = {
     send: (channel: string, message: WatchEventMessage) => {
-      if (channel === WATCH_EVENT_CHANNEL) messages.push(message)
+      if (channel !== WATCH_EVENT_CHANNEL) return
+      for (const event of message.events) {
+        messages.push({ subId: message.subId, ...event })
+      }
     },
     isDestroyed: () => false,
     on: () => {},
@@ -257,9 +267,9 @@ describe.skipIf(!kindAvailable)("informers against kind cluster", () => {
     )
     const name = `watch-probe-${Date.now()}`
     const find = (
-      type: WatchEventMessage["type"],
+      type: SentEvent["type"],
       match: (row: DeploymentRow) => boolean = () => true,
-    ): WatchEventMessage | undefined =>
+    ): SentEvent | undefined =>
       messages.find((m) => {
         const row = m.item as DeploymentRow
         return m.type === type && row.name === name && match(row)

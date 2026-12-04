@@ -1,20 +1,14 @@
-import { CoreV1Api } from "@kubernetes/client-node"
-
 import {
   getConfigMap,
   getSecret,
   listConfigMaps,
   listSecrets,
   listServiceAccounts,
-  replaceConfigMapFromYaml,
-  replaceSecretFromYaml,
-  updateServiceAccount,
 } from "../k8s-handlers"
 import { GetContextClients } from "./context-clients"
 
 export function registerConfigHandlers(
   ipcMain: TypedIpcMain,
-  coreV1Api: CoreV1Api,
   getContextClients: GetContextClients,
 ): void {
   ipcMain.handle(
@@ -86,31 +80,6 @@ export function registerConfigHandlers(
         args.namespace,
         args.name,
       ),
-  )
-
-  ipcMain.handle(
-    "k8s:serviceaccount:update",
-    (
-      _e,
-      namespace: string,
-      name: string,
-      metadata: {
-        labels?: Record<string, string>
-        annotations?: Record<string, string>
-      },
-    ) => updateServiceAccount(coreV1Api, namespace, name, metadata),
-  )
-
-  ipcMain.handle(
-    "k8s:configmap:update",
-    (_e, namespace: string, name: string, yaml: string) =>
-      replaceConfigMapFromYaml(coreV1Api, namespace, name, yaml),
-  )
-
-  ipcMain.handle(
-    "k8s:secret:update",
-    (_e, namespace: string, name: string, yaml: string) =>
-      replaceSecretFromYaml(coreV1Api, namespace, name, yaml),
   )
 }
 import { TypedIpcMain } from "./typed-ipc"

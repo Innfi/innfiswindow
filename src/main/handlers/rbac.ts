@@ -1,6 +1,5 @@
 import {
   AuthorizationV1Api,
-  CoreV1Api,
   RbacAuthorizationV1Api,
   V1NonResourceAttributes,
   V1PolicyRule,
@@ -31,11 +30,6 @@ import {
   SelfRulesResult,
   SubjectBinding,
   SubjectPermissions,
-  UpdateClusterRoleBindingResult,
-  UpdateClusterRoleResult,
-  UpdateRoleBindingResult,
-  UpdateRoleResult,
-  UpdateServiceAccountResult,
 } from "./types"
 
 function mapRules(rules: V1PolicyRule[] | undefined): RbacRule[] {
@@ -154,89 +148,6 @@ export async function listClusterRoleBindings(
     labels: crb.metadata?.labels ?? {},
     annotations: crb.metadata?.annotations ?? {},
   }))
-}
-
-export async function updateRole(
-  api: RbacAuthorizationV1Api,
-  namespace: string,
-  name: string,
-  rules: Array<{ apiGroups: string[]; resources: string[]; verbs: string[] }>,
-): Promise<UpdateRoleResult> {
-  const body = { rules }
-  const res = await api.patchNamespacedRole({ name, namespace, body })
-  return {
-    name: res.metadata?.name ?? "",
-    namespace: res.metadata?.namespace ?? "",
-    rules: mapRules(res.rules),
-  }
-}
-
-export async function updateClusterRole(
-  api: RbacAuthorizationV1Api,
-  name: string,
-  rules: Array<{ apiGroups: string[]; resources: string[]; verbs: string[] }>,
-): Promise<UpdateClusterRoleResult> {
-  const body = { rules }
-  const res = await api.patchClusterRole({ name, body })
-  return {
-    name: res.metadata?.name ?? "",
-    rules: mapRules(res.rules),
-  }
-}
-
-export async function updateRoleBinding(
-  api: RbacAuthorizationV1Api,
-  namespace: string,
-  name: string,
-  subjects: Array<{ kind: string; name: string; namespace?: string }>,
-): Promise<UpdateRoleBindingResult> {
-  const body = { subjects }
-  const res = await api.patchNamespacedRoleBinding({ name, namespace, body })
-  return {
-    name: res.metadata?.name ?? "",
-    namespace: res.metadata?.namespace ?? "",
-    subjects: (res.subjects ?? []).map((s) => ({
-      kind: s.kind ?? "",
-      name: s.name ?? "",
-      namespace: s.namespace ?? "",
-    })),
-  }
-}
-
-export async function updateClusterRoleBinding(
-  api: RbacAuthorizationV1Api,
-  name: string,
-  subjects: Array<{ kind: string; name: string; namespace?: string }>,
-): Promise<UpdateClusterRoleBindingResult> {
-  const body = { subjects }
-  const res = await api.patchClusterRoleBinding({ name, body })
-  return {
-    name: res.metadata?.name ?? "",
-    subjects: (res.subjects ?? []).map((s) => ({
-      kind: s.kind ?? "",
-      name: s.name ?? "",
-      namespace: s.namespace ?? "",
-    })),
-  }
-}
-
-export async function updateServiceAccount(
-  api: CoreV1Api,
-  namespace: string,
-  name: string,
-  metadata: {
-    labels?: Record<string, string>
-    annotations?: Record<string, string>
-  },
-): Promise<UpdateServiceAccountResult> {
-  const body = { metadata }
-  const res = await api.patchNamespacedServiceAccount({ name, namespace, body })
-  return {
-    name: res.metadata?.name ?? "",
-    namespace: res.metadata?.namespace ?? "",
-    labels: res.metadata?.labels ?? {},
-    annotations: res.metadata?.annotations ?? {},
-  }
 }
 
 // ---------------------------------------------------------------------------

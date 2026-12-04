@@ -1,10 +1,8 @@
-import { load as yamlLoad } from "js-yaml"
 import { CoreV1Api, V1ConfigMap, V1Secret } from "@kubernetes/client-node"
 
 import {
   ConfigMapInfo,
   ConfigMapSummary,
-  ResourceRef,
   SecretInfo,
   SecretSummary,
   ServiceAccountInfo,
@@ -110,26 +108,3 @@ export async function listServiceAccounts(
     imagePullSecrets: (sa.imagePullSecrets ?? []).map((s) => s.name ?? ""),
   }))
 }
-
-export async function replaceConfigMapFromYaml(
-  api: CoreV1Api,
-  namespace: string,
-  name: string,
-  yamlStr: string,
-): Promise<ResourceRef> {
-  const body = yamlLoad(yamlStr) as object
-  const res = await api.replaceNamespacedConfigMap({ name, namespace, body })
-  return toResourceRef(res)
-}
-
-export async function replaceSecretFromYaml(
-  api: CoreV1Api,
-  namespace: string,
-  name: string,
-  yamlStr: string,
-): Promise<ResourceRef> {
-  const body = yamlLoad(yamlStr) as object
-  const res = await api.replaceNamespacedSecret({ name, namespace, body })
-  return toResourceRef(res)
-}
-import { toResourceRef } from "./ref"

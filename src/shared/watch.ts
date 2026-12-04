@@ -45,10 +45,20 @@ export interface WatchSnapshot<T> {
 
 export type WatchEventType = "add" | "update" | "delete"
 
-export interface WatchEventMessage<T = unknown> {
-  subId: string
+export interface WatchEvent<T = unknown> {
   type: WatchEventType
   item: T
+}
+
+/**
+ * One flush of an informer's changes. Main coalesces events for a short window
+ * and sends only each object's latest state, so a burst of churn costs the
+ * renderer one message and one render rather than one per event. Updates that
+ * leave the row summary unchanged are not sent at all.
+ */
+export interface WatchEventMessage<T = unknown> {
+  subId: string
+  events: WatchEvent<T>[]
 }
 
 /**

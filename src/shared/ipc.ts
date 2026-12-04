@@ -72,8 +72,6 @@ import type {
   PriorityClassInfo,
   PVCInfo,
   PVInfo,
-  RbacRule,
-  RbacSubject,
   ReplicaSetInfo,
   ReplicaSetSummary,
   ResourceQuotaInfo,
@@ -91,11 +89,6 @@ import type {
   StatefulSetSummary,
   StorageClassInfo,
   SubjectPermissions,
-  UpdateClusterRoleBindingResult,
-  UpdateClusterRoleResult,
-  UpdateRoleBindingResult,
-  UpdateRoleResult,
-  UpdateServiceAccountResult,
   VolumeSnapshotClassInfo,
   VolumeSnapshotInfo,
   WebhookConfigurationInfo,
@@ -288,31 +281,14 @@ export interface HelmReleaseArgs extends ContextArgs {
 }
 
 export interface PortForwardArgs {
+  /** The kubeconfig context the target lives in; the default one if absent. */
+  contextName?: string
   resourceKind: "Pod" | "Service"
   namespace: string
   name: string
   localPort: number
   targetPort: number
   sessionId: string
-}
-
-export interface ServicePortSpec {
-  protocol: string
-  port: number
-  targetPort: number | string
-}
-
-export interface IngressRuleSpec {
-  host: string
-  path: string
-  pathType: string
-  serviceName: string
-  servicePort: number | string
-}
-
-export interface IngressTLSSpec {
-  hosts: string[]
-  secretName: string
 }
 
 // ---------------------------------------------------------------------------
@@ -366,14 +342,6 @@ export interface IpcInvokeMap {
   // workloads
   "k8s:deployments:list": Call<[args?: ListArgs], DeploymentSummary[]>
   "k8s:deployment:get": Call<[args: ObjectArgs], DeploymentInfo>
-  "k8s:deployment:create": Call<
-    [namespace: string, name: string, image: string, replicas: number],
-    ApplyResult
-  >
-  "k8s:deployment:update": Call<
-    [namespace: string, name: string, yaml: string],
-    ApplyResult
-  >
   "k8s:deployment:restart": Call<[args: ObjectArgs], MutationResult>
   "k8s:deployment:pause": Call<
     [args: ObjectArgs & { paused: boolean }],
@@ -399,20 +367,6 @@ export interface IpcInvokeMap {
   >
   "k8s:statefulsets:list": Call<[args?: ListArgs], StatefulSetSummary[]>
   "k8s:statefulset:get": Call<[args: ObjectArgs], StatefulSetInfo>
-  "k8s:statefulset:create": Call<
-    [
-      namespace: string,
-      name: string,
-      image: string,
-      replicas: number,
-      serviceName: string,
-    ],
-    ApplyResult
-  >
-  "k8s:statefulset:update": Call<
-    [namespace: string, name: string, yaml: string],
-    ApplyResult
-  >
   "k8s:statefulset:restart": Call<[args: ObjectArgs], MutationResult>
   "k8s:statefulset:scale": Call<
     [args: ObjectArgs & { replicas: number }],
@@ -420,14 +374,6 @@ export interface IpcInvokeMap {
   >
   "k8s:daemonsets:list": Call<[args?: ListArgs], DaemonSetSummary[]>
   "k8s:daemonset:get": Call<[args: ObjectArgs], DaemonSetInfo>
-  "k8s:daemonset:create": Call<
-    [namespace: string, name: string, image: string],
-    ApplyResult
-  >
-  "k8s:daemonset:update": Call<
-    [namespace: string, name: string, yaml: string],
-    ApplyResult
-  >
   "k8s:daemonset:restart": Call<[args: ObjectArgs], MutationResult>
   "k8s:pods:list": Call<[args?: ListArgs & FieldSelectorArgs], PodSummary[]>
   "k8s:pod:get": Call<[args: ObjectArgs], PodInfo>
@@ -464,52 +410,16 @@ export interface IpcInvokeMap {
   // config
   "k8s:configmaps:list": Call<[args?: ListArgs], ConfigMapSummary[]>
   "k8s:configmap:get": Call<[args: ObjectArgs], ConfigMapInfo>
-  "k8s:configmap:update": Call<
-    [namespace: string, name: string, yaml: string],
-    ApplyResult
-  >
   "k8s:secrets:list": Call<
     [args?: ListArgs & FieldSelectorArgs],
     SecretSummary[]
   >
   "k8s:secret:get": Call<[args: ObjectArgs], SecretInfo>
-  "k8s:secret:update": Call<
-    [namespace: string, name: string, yaml: string],
-    ApplyResult
-  >
 
   // networking
   "k8s:services:list": Call<[args?: ListArgs], ServiceInfo[]>
-  "k8s:service:create": Call<
-    [
-      namespace: string,
-      name: string,
-      type: string,
-      ports: ServicePortSpec[],
-      selector: Record<string, string>,
-    ],
-    ApplyResult
-  >
-  "k8s:service:update": Call<
-    [namespace: string, name: string, yaml: string],
-    ApplyResult
-  >
   "k8s:ingresses:list": Call<[args?: ListArgs], IngressSummary[]>
   "k8s:ingress:get": Call<[args: ObjectArgs], IngressInfo>
-  "k8s:ingress:create": Call<
-    [
-      namespace: string,
-      name: string,
-      ingressClassName: string,
-      rules: IngressRuleSpec[],
-      tls: IngressTLSSpec[],
-    ],
-    ApplyResult
-  >
-  "k8s:ingress:update": Call<
-    [namespace: string, name: string, yaml: string],
-    ApplyResult
-  >
   "k8s:ingressclasses:list": Call<[args?: ClusterListArgs], IngressClassInfo[]>
   "k8s:connection:trace": Call<
     [args: ObjectArgs & { kind: "Ingress" | "Service" }],
@@ -524,41 +434,14 @@ export interface IpcInvokeMap {
 
   // rbac
   "k8s:serviceaccounts:list": Call<[args?: ListArgs], ServiceAccountInfo[]>
-  "k8s:serviceaccount:update": Call<
-    [
-      namespace: string,
-      name: string,
-      metadata: {
-        labels?: Record<string, string>
-        annotations?: Record<string, string>
-      },
-    ],
-    UpdateServiceAccountResult
-  >
   "k8s:roles:list": Call<[args?: ListArgs], RoleSummary[]>
   "k8s:role:get": Call<[args: ObjectArgs], RoleInfo>
-  "k8s:role:update": Call<
-    [namespace: string, name: string, rules: RbacRule[]],
-    UpdateRoleResult
-  >
   "k8s:clusterroles:list": Call<[args?: ClusterListArgs], ClusterRoleSummary[]>
   "k8s:clusterrole:get": Call<[args: ClusterObjectArgs], ClusterRoleInfo>
-  "k8s:clusterrole:update": Call<
-    [name: string, rules: RbacRule[]],
-    UpdateClusterRoleResult
-  >
   "k8s:rolebindings:list": Call<[args?: ListArgs], RoleBindingInfo[]>
-  "k8s:rolebinding:update": Call<
-    [namespace: string, name: string, subjects: RbacSubject[]],
-    UpdateRoleBindingResult
-  >
   "k8s:clusterrolebindings:list": Call<
     [args?: ClusterListArgs],
     ClusterRoleBindingInfo[]
-  >
-  "k8s:clusterrolebinding:update": Call<
-    [name: string, subjects: RbacSubject[]],
-    UpdateClusterRoleBindingResult
   >
   "k8s:access:review": Call<
     [args: ContextArgs & { request: AccessReviewRequest }],

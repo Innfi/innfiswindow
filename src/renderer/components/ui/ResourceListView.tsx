@@ -318,6 +318,48 @@ export function ResourceListView<T extends Namespaced, D = T>({
     { paused: deleteDialogOpen || batchDialogOpen },
   )
 
+  const detailController = useMemo<DetailController>(
+    () => ({
+      onClose: () => setSelectedItem(null),
+      onDeleted: reloadAfterWrite,
+      onDeleteDialogChange: setDeleteDialogOpen,
+    }),
+    [setSelectedItem, reloadAfterWrite],
+  )
+
+  // Without `getDetail` the list shape is the detail shape, and the row stands
+  // in for it.
+  const detailItem = showDetail
+    ? getDetail
+      ? detail
+      : (selectedItem as unknown as D)
+    : null
+
+  // Built once per change to what the panel shows. A poll or watch batch
+  // re-renders this component with new rows, but leaves the selected item, its
+  // detail and `renderDetail` (the view does not re-render) as they were — so
+  // the same element comes back and React skips the panel's subtree: events,
+  // metrics charts and related resources included.
+  const detailPane = useMemo(
+    () =>
+      showDetail ? (
+        <DetailPane
+          item={detailItem}
+          loading={detailLoading}
+          error={detailError}
+          render={(item) => renderDetail(item, detailController)}
+        />
+      ) : null,
+    [
+      showDetail,
+      detailItem,
+      detailLoading,
+      detailError,
+      renderDetail,
+      detailController,
+    ],
+  )
+
   // Only the rows in view are mounted; a large cluster otherwise puts thousands
   // of cells in the DOM. Spacer rows above/below preserve auto table layout,
   // which absolute-positioned rows would collapse.
@@ -509,22 +551,7 @@ export function ResourceListView<T extends Namespaced, D = T>({
         )}
       </div>
 
-      {showDetail && (
-        <DetailPane
-          // Without `getDetail` the list shape is the detail shape, and the row
-          // stands in for it.
-          item={getDetail ? detail : (selectedItem as unknown as D)}
-          loading={detailLoading}
-          error={detailError}
-          render={(item) =>
-            renderDetail(item, {
-              onClose: () => setSelectedItem(null),
-              onDeleted: reloadAfterWrite,
-              onDeleteDialogChange: setDeleteDialogOpen,
-            })
-          }
-        />
-      )}
+      {detailPane}
     </div>
   )
 }

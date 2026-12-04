@@ -1,4 +1,3 @@
-import { load as yamlLoad } from "js-yaml"
 import { AppsV1Api, V1StatefulSet } from "@kubernetes/client-node"
 
 import { toResourceRef } from "../ref"
@@ -74,32 +73,6 @@ export async function getStatefulSet(
   )
 }
 
-export async function createStatefulSet(
-  api: AppsV1Api,
-  namespace: string,
-  name: string,
-  image: string,
-  replicas: number,
-  serviceName: string,
-): Promise<ResourceRef> {
-  const body = {
-    apiVersion: "apps/v1",
-    kind: "StatefulSet",
-    metadata: { name, namespace },
-    spec: {
-      replicas,
-      serviceName,
-      selector: { matchLabels: { app: name } },
-      template: {
-        metadata: { labels: { app: name } },
-        spec: { containers: [{ name, image }] },
-      },
-    },
-  }
-  const res = await api.createNamespacedStatefulSet({ namespace, body })
-  return toResourceRef(res)
-}
-
 export async function updateStatefulSet(
   api: AppsV1Api,
   namespace: string,
@@ -118,17 +91,6 @@ export async function updateStatefulSet(
     },
   }
   const res = await api.patchNamespacedStatefulSet({ name, namespace, body })
-  return toResourceRef(res)
-}
-
-export async function replaceStatefulSetFromYaml(
-  api: AppsV1Api,
-  namespace: string,
-  name: string,
-  yamlStr: string,
-): Promise<ResourceRef> {
-  const body = yamlLoad(yamlStr) as object
-  const res = await api.replaceNamespacedStatefulSet({ name, namespace, body })
   return toResourceRef(res)
 }
 

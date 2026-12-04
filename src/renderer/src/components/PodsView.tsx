@@ -578,13 +578,14 @@ export function PodsView(): JSX.Element {
           }}
           onPortForward={() => {
             openDrawerTab({
-              tabKey: `port-forward:Pod:${pod.namespace}/${pod.name}`,
+              tabKey: `port-forward:${selectedContext ?? ""}:Pod:${pod.namespace}/${pod.name}`,
               type: "port-forward",
               resourceKind: "Pod",
               resourceName: pod.name,
               namespace: pod.namespace,
               localPort: 8080,
               targetPort: 8080,
+              contextName: selectedContext ?? undefined,
             })
           }}
           onReloaded={ctl.onDeleted}

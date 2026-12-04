@@ -1,11 +1,6 @@
-import { AppsV1Api } from "@kubernetes/client-node"
-
 import { DebugContainerRequest } from "../handlers/types"
 import {
   addEphemeralContainer,
-  createDaemonSet,
-  createDeployment,
-  createStatefulSet,
   evictPod,
   getDaemonSet,
   getDeployment,
@@ -20,9 +15,6 @@ import {
   listPods,
   listReplicaSets,
   listStatefulSets,
-  replaceDaemonSetFromYaml,
-  replaceDeploymentFromYaml,
-  replaceStatefulSetFromYaml,
   restartDaemonSet,
   restartDeployment,
   restartStatefulSet,
@@ -36,7 +28,6 @@ import { GetContextClients } from "./context-clients"
 
 export function registerWorkloadHandlers(
   ipcMain: TypedIpcMain,
-  appsV1Api: AppsV1Api,
   getContextClients: GetContextClients,
 ): void {
   ipcMain.handle(
@@ -225,16 +216,6 @@ export function registerWorkloadHandlers(
   )
 
   ipcMain.handle(
-    "k8s:deployment:create",
-    (_e, namespace: string, name: string, image: string, replicas: number) =>
-      createDeployment(appsV1Api, namespace, name, image, replicas),
-  )
-  ipcMain.handle(
-    "k8s:deployment:update",
-    (_e, namespace: string, name: string, yaml: string) =>
-      replaceDeploymentFromYaml(appsV1Api, namespace, name, yaml),
-  )
-  ipcMain.handle(
     "k8s:deployment:restart",
     (_e, args: { contextName?: string; namespace: string; name: string }) =>
       restartDeployment(
@@ -317,30 +298,6 @@ export function registerWorkloadHandlers(
   )
 
   ipcMain.handle(
-    "k8s:statefulset:create",
-    (
-      _e,
-      namespace: string,
-      name: string,
-      image: string,
-      replicas: number,
-      serviceName: string,
-    ) =>
-      createStatefulSet(
-        appsV1Api,
-        namespace,
-        name,
-        image,
-        replicas,
-        serviceName,
-      ),
-  )
-  ipcMain.handle(
-    "k8s:statefulset:update",
-    (_e, namespace: string, name: string, yaml: string) =>
-      replaceStatefulSetFromYaml(appsV1Api, namespace, name, yaml),
-  )
-  ipcMain.handle(
     "k8s:statefulset:restart",
     (_e, args: { contextName?: string; namespace: string; name: string }) =>
       restartStatefulSet(
@@ -387,16 +344,6 @@ export function registerWorkloadHandlers(
       ),
   )
 
-  ipcMain.handle(
-    "k8s:daemonset:create",
-    (_e, namespace: string, name: string, image: string) =>
-      createDaemonSet(appsV1Api, namespace, name, image),
-  )
-  ipcMain.handle(
-    "k8s:daemonset:update",
-    (_e, namespace: string, name: string, yaml: string) =>
-      replaceDaemonSetFromYaml(appsV1Api, namespace, name, yaml),
-  )
   ipcMain.handle(
     "k8s:daemonset:restart",
     (_e, args: { contextName?: string; namespace: string; name: string }) =>

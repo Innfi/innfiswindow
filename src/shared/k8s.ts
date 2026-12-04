@@ -897,35 +897,6 @@ export interface ClusterRoleBindingInfo {
   annotations: Record<string, string>
 }
 
-export interface UpdateRoleResult {
-  name: string
-  namespace: string
-  rules: RbacRule[]
-}
-
-export interface UpdateClusterRoleResult {
-  name: string
-  rules: RbacRule[]
-}
-
-export interface UpdateRoleBindingResult {
-  name: string
-  namespace: string
-  subjects: RbacSubject[]
-}
-
-export interface UpdateClusterRoleBindingResult {
-  name: string
-  subjects: RbacSubject[]
-}
-
-export interface UpdateServiceAccountResult {
-  name: string
-  namespace: string
-  labels: Record<string, string>
-  annotations: Record<string, string>
-}
-
 // ---------------------------------------------------------------------------
 // rbac.ts — access review
 // ---------------------------------------------------------------------------

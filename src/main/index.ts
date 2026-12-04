@@ -220,16 +220,11 @@ app.whenReady().then(() => {
   // die early when the AWS session behind them rotates.
   const k8sIpc = withAuthRetry(ipcMain, invalidateContext)
   registerClusterHandlers(k8sIpc, kc, getContextClients, invalidateContext)
-  registerWorkloadHandlers(k8sIpc, appsV1Api, getContextClients)
-  registerConfigHandlers(k8sIpc, coreV1Api, getContextClients)
-  registerRbacHandlers(k8sIpc, rbacV1Api, getContextClients)
+  registerWorkloadHandlers(k8sIpc, getContextClients)
+  registerConfigHandlers(k8sIpc, getContextClients)
+  registerRbacHandlers(k8sIpc, getContextClients)
   registerReferenceHandlers(k8sIpc, getKubeConfig, getContextClients)
-  registerNetworkingHandlers(
-    k8sIpc,
-    coreV1Api,
-    networkingV1Api,
-    getContextClients,
-  )
+  registerNetworkingHandlers(k8sIpc, getContextClients)
   registerGovernanceHandlers(k8sIpc, getContextClients)
   registerBatchHandlers(k8sIpc, getContextClients)
   registerAutoscalingHandlers(k8sIpc, getContextClients)
@@ -248,7 +243,7 @@ app.whenReady().then(() => {
   registerPodCopyHandlers(k8sIpc, getKubeConfig, getMainWindow)
   registerDialogHandlers(ipcMain, getMainWindow)
   registerSocketStreamHandlers(ipcMain, getMainWindow)
-  registerPortForwardHandlers(k8sIpc, kc, coreV1Api)
+  registerPortForwardHandlers(k8sIpc, getKubeConfig, getContextClients)
 
   createWindow()
 

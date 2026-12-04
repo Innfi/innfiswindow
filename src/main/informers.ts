@@ -29,6 +29,7 @@ import {
 import {
   WATCH_RESOURCES,
   WatchClosedMessage,
+  WatchEvent,
   WatchEventMessage,
   WatchEventType,
   WatchResource,
@@ -59,6 +60,9 @@ import { sendToRenderer } from "./ipc/typed-ipc"
 export const WATCH_EVENT_CHANNEL = "k8s:watch:event" as const
 export const WATCH_CLOSED_CHANNEL = "k8s:watch:closed" as const
 
+/** How long an entry collects events before sending them as one message. */
+export const WATCH_BATCH_MS = 100
+
 export interface InformerDeps {
   getKubeConfig: GetKubeConfig
   getContextClients: GetContextClients
@@ -80,6 +84,13 @@ interface Entry {
    *  back as an error. This tells a deliberate teardown apart from a stream
    *  that died on its own. */
   disposed: boolean
+  /** Events waiting for the next flush, latest per object. */
+  pending: Map<string, WatchEvent>
+  flushTimer: ReturnType<typeof setTimeout> | null
+  /** The serialized summary last sent per object, so an update that changes
+   *  nothing a row shows (a resourceVersion bump, managedFields, a status
+   *  heartbeat) is never sent. */
+  lastSent: Map<string, string>
 }
 
 /**
@@ -370,18 +381,49 @@ function disposeEntry(entry: Entry): void {
   if (entries.get(entry.key) === entry) entries.delete(entry.key)
   for (const subId of entry.subs.keys()) entryOfSub.delete(subId)
   entry.subs.clear()
+  if (entry.flushTimer !== null) clearTimeout(entry.flushTimer)
+  entry.flushTimer = null
+  entry.pending.clear()
+  entry.lastSent.clear()
   entry.stopExtra()
   entry.informer.stop().catch(() => {})
 }
 
+const objectKey = (obj: KubernetesObject): string =>
+  `${obj.metadata?.namespace ?? ""}/${obj.metadata?.name ?? ""}`
+
 function send(entry: Entry, type: WatchEventType, obj: KubernetesObject): void {
+  if (entry.disposed) return
+  const key = objectKey(obj)
   const item = entry.map(obj)
+  if (type === "delete") {
+    entry.lastSent.delete(key)
+  } else {
+    const json = JSON.stringify(item)
+    if (entry.lastSent.get(key) === json) {
+      // Unchanged since the last send. An event for this object may still be
+      // queued — keep it: it already carries this same state.
+      return
+    }
+    entry.lastSent.set(key, json)
+  }
+  // Re-inserted so the batch keeps the order objects last changed in.
+  entry.pending.delete(key)
+  entry.pending.set(key, { type, item })
+  entry.flushTimer ??= setTimeout(() => flush(entry), WATCH_BATCH_MS)
+}
+
+function flush(entry: Entry): void {
+  entry.flushTimer = null
+  if (entry.disposed || entry.pending.size === 0) return
+  const events = [...entry.pending.values()]
+  entry.pending.clear()
   for (const [subId, wc] of [...entry.subs]) {
     if (wc.isDestroyed()) {
       stopWatch(subId)
       continue
     }
-    const message: WatchEventMessage = { subId, type, item }
+    const message: WatchEventMessage = { subId, events }
     sendToRenderer(wc, WATCH_EVENT_CHANNEL, message)
   }
 }
@@ -448,6 +490,9 @@ async function createEntry(
     stopExtra,
     subs: new Map(),
     disposed: false,
+    pending: new Map(),
+    flushTimer: null,
+    lastSent: new Map(),
   }
 
   // `start()` resolves whether or not the initial list worked — the informer

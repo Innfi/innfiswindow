@@ -296,6 +296,7 @@ function DetailPanel({
 
 export function ServicesView(): JSX.Element {
   const openDrawerTab = useAppStore((s) => s.openDrawerTab)
+  const selectedContext = useAppStore((s) => s.selectedContext)
 
   return (
     <ResourceListView<K8sService>
@@ -339,13 +340,14 @@ export function ServicesView(): JSX.Element {
           onPortForward={() => {
             const firstPort = svc.ports[0]?.port ?? 80
             openDrawerTab({
-              tabKey: `port-forward:Service:${svc.namespace}/${svc.name}`,
+              tabKey: `port-forward:${selectedContext ?? ""}:Service:${svc.namespace}/${svc.name}`,
               type: "port-forward",
               resourceKind: "Service",
               resourceName: svc.name,
               namespace: svc.namespace,
               localPort: firstPort,
               targetPort: firstPort,
+              contextName: selectedContext ?? undefined,
             })
           }}
           onDeleteDialogChange={ctl.onDeleteDialogChange}

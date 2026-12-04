@@ -1,4 +1,3 @@
-import { load as yamlLoad } from "js-yaml"
 import { AppsV1Api, V1Deployment } from "@kubernetes/client-node"
 
 import { toResourceRef } from "../ref"
@@ -86,30 +85,6 @@ export async function getDeployment(
   )
 }
 
-export async function createDeployment(
-  api: AppsV1Api,
-  namespace: string,
-  name: string,
-  image: string,
-  replicas: number,
-): Promise<ResourceRef> {
-  const body = {
-    apiVersion: "apps/v1",
-    kind: "Deployment",
-    metadata: { name, namespace },
-    spec: {
-      replicas,
-      selector: { matchLabels: { app: name } },
-      template: {
-        metadata: { labels: { app: name } },
-        spec: { containers: [{ name, image }] },
-      },
-    },
-  }
-  const res = await api.createNamespacedDeployment({ namespace, body })
-  return toResourceRef(res)
-}
-
 export async function updateDeployment(
   api: AppsV1Api,
   namespace: string,
@@ -132,17 +107,6 @@ export async function updateDeployment(
     namespace,
     body,
   })
-  return toResourceRef(res)
-}
-
-export async function replaceDeploymentFromYaml(
-  api: AppsV1Api,
-  namespace: string,
-  name: string,
-  yamlStr: string,
-): Promise<ResourceRef> {
-  const body = yamlLoad(yamlStr) as object
-  const res = await api.replaceNamespacedDeployment({ name, namespace, body })
   return toResourceRef(res)
 }
 

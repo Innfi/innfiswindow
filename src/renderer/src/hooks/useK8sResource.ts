@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import {
   isPermanentWatchError,
   WATCH_HEALTHY_MS,
+  WatchEventMessage,
   WatchResource,
   watchRetryDelay,
 } from "../../../shared/watch"
@@ -19,6 +20,41 @@ interface Addressable {
 const rowKey = (item: unknown): string => {
   const row = item as Addressable
   return `${row?.namespace ?? ""}/${row?.name ?? ""}`
+}
+
+/**
+ * One batch of watch events applied to the rows in a single pass. Changed rows
+ * are replaced in place — dropping and re-appending would make a row jump to
+ * the bottom of the table every time it changed — new ones are appended, and
+ * deleted ones filtered out.
+ */
+export function applyWatchEvents<T>(
+  prev: T[],
+  events: WatchEventMessage["events"],
+): T[] {
+  const index = new Map<string, number>()
+  prev.forEach((row, i) => index.set(rowKey(row), i))
+  const next = [...prev]
+  let deleted: Set<number> | null = null
+  for (const event of events) {
+    const key = rowKey(event.item)
+    const at = index.get(key)
+    if (event.type === "delete") {
+      if (at === undefined) continue
+      ;(deleted ??= new Set()).add(at)
+      index.delete(key)
+      continue
+    }
+    if (at === undefined) {
+      index.set(key, next.length)
+      next.push(event.item as T)
+    } else {
+      next[at] = event.item as T
+    }
+  }
+  if (deleted === null) return next
+  const gone = deleted
+  return next.filter((_, i) => !gone.has(i))
 }
 
 export function useK8sResource<T>(
@@ -268,20 +304,8 @@ export function useK8sResource<T>(
         setLastRefreshedAt(Date.now())
 
         offEvent = window.api.onWatchEvent((message) => {
-          if (message.subId !== subId) return
-          setData((prev) => {
-            const key = rowKey(message.item)
-            const at = prev.findIndex((row) => rowKey(row) === key)
-            if (message.type === "delete") {
-              return at === -1 ? prev : prev.filter((_, i) => i !== at)
-            }
-            // Replace in place. Dropping and re-appending would make a row jump
-            // to the bottom of the table every time it changed.
-            if (at === -1) return [...prev, message.item as T]
-            const next = [...prev]
-            next[at] = message.item as T
-            return next
-          })
+          if (message.subId !== subId || message.events.length === 0) return
+          setData((prev) => applyWatchEvents(prev, message.events))
           setLastRefreshedAt(Date.now())
         })
 

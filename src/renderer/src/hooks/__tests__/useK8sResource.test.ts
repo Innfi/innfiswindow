@@ -67,7 +67,12 @@ function fakeWatch() {
     /** What the next `startWatch` answers: a snapshot, or a rejection. */
     next: (...o: (Row[] | Error)[]) => outcomes.push(...o),
     subId: () => `sub-${nextSub}`,
-    emit: (message: WatchEventMessage) => act(() => eventListener?.(message)),
+    /** Sends one event, as a batch of one. */
+    emit: ({
+      subId,
+      ...event
+    }: { subId: string } & WatchEventMessage["events"][number]) =>
+      act(() => eventListener?.({ subId, events: [event] })),
     close: (error = "stream closed") =>
       act(() => closedListener?.({ subId: `sub-${nextSub}`, error })),
   }

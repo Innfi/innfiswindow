@@ -1,4 +1,3 @@
-import { load as yamlLoad } from "js-yaml"
 import {
   CoreV1Api,
   DiscoveryV1Api,
@@ -205,32 +204,6 @@ export async function listIngressClasses(
   return res.items.map(mapIngressClass)
 }
 
-export async function createService(
-  api: CoreV1Api,
-  namespace: string,
-  name: string,
-  type: string,
-  ports: ServicePort[],
-  selector: Record<string, string>,
-): Promise<ResourceRef> {
-  const body = {
-    apiVersion: "v1",
-    kind: "Service",
-    metadata: { name, namespace },
-    spec: {
-      type,
-      selector,
-      ports: ports.map((p) => ({
-        protocol: p.protocol,
-        port: p.port,
-        targetPort: p.targetPort,
-      })),
-    },
-  }
-  const res = await api.createNamespacedService({ namespace, body })
-  return toResourceRef(res)
-}
-
 export async function updateService(
   api: CoreV1Api,
   namespace: string,
@@ -249,17 +222,6 @@ export async function updateService(
     },
   }
   const res = await api.patchNamespacedService({ name, namespace, body })
-  return toResourceRef(res)
-}
-
-export async function replaceServiceFromYaml(
-  api: CoreV1Api,
-  namespace: string,
-  name: string,
-  yamlStr: string,
-): Promise<ResourceRef> {
-  const body = yamlLoad(yamlStr) as object
-  const res = await api.replaceNamespacedService({ name, namespace, body })
   return toResourceRef(res)
 }
 
@@ -308,24 +270,6 @@ function buildIngressSpec(
   }
 }
 
-export async function createIngress(
-  api: NetworkingV1Api,
-  namespace: string,
-  name: string,
-  ingressClassName: string,
-  rules: IngressRuleEntry[],
-  tls: IngressTLSEntry[],
-): Promise<ResourceRef> {
-  const body = {
-    apiVersion: "networking.k8s.io/v1",
-    kind: "Ingress",
-    metadata: { name, namespace },
-    spec: buildIngressSpec(ingressClassName, rules, tls),
-  }
-  const res = await api.createNamespacedIngress({ namespace, body })
-  return toResourceRef(res)
-}
-
 export async function updateIngress(
   api: NetworkingV1Api,
   namespace: string,
@@ -338,17 +282,6 @@ export async function updateIngress(
     spec: buildIngressSpec(ingressClassName, rules, tls),
   }
   const res = await api.patchNamespacedIngress({ name, namespace, body })
-  return toResourceRef(res)
-}
-
-export async function replaceIngressFromYaml(
-  api: NetworkingV1Api,
-  namespace: string,
-  name: string,
-  yamlStr: string,
-): Promise<ResourceRef> {
-  const body = yamlLoad(yamlStr) as object
-  const res = await api.replaceNamespacedIngress({ name, namespace, body })
   return toResourceRef(res)
 }
 
