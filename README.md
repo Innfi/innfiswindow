@@ -142,6 +142,9 @@ innfiswindow/
 │   │   │   ├── cluster.ts           #   contexts, namespaces, nodes
 │   │   │   ├── apply.ts             #   apply / replace arbitrary manifests
 │   │   │   ├── events.ts, metrics.ts, helm.ts, alarm.ts
+│   │   │   ├── aws-credentials.ts   #   EKS credential check
+│   │   │   ├── aws-inventory-config.ts # awsinv database URL + shared instance
+│   │   │   ├── prometheus.ts        #   Prometheus metrics fetch
 │   │   ├── ipc/                     # ipcMain.handle registration per domain
 │   │   │   ├── context-clients.ts   #   per-context KubeConfig client cache
 │   │   │   ├── typed-ipc.ts         #   ipcMain narrowed to the channel map
@@ -151,8 +154,6 @@ innfiswindow/
 │   │   │   ├── portforward.ts, socket-stream.ts
 │   │   │   └── …                    #   one module per handler domain
 │   │   ├── k8s-handlers.ts          # Barrel re-exporting handlers/*
-│   │   ├── aws-handlers.ts          # EKS credential check
-│   │   ├── prometheus-handlers.ts   # Prometheus metrics fetch
 │   │   └── __tests__/               # IPC handler integration tests
 │   ├── preload/
 │   │   ├── api.ts                   # window.api, built from the channel map
@@ -173,7 +174,9 @@ innfiswindow/
 │       │   ├── themes.ts            # palette presets + applyTheme()
 │       │   ├── yaml.ts, resource-gvk.ts, monaco-setup.ts
 │       ├── store/
-│       │   └── app.store.ts         # Zustand store (selection, context, theme, tabs, history, alarms)
+│       │   ├── app.store.ts         # Zustand store: composes the slices, persistence
+│       │   ├── types.ts             # Shapes the store holds (DrawerTab, HistoryEntry, …)
+│       │   └── slices/              # navigation, preferences, history, alarms, errors
 │       └── src/
 │           ├── App.tsx, main.tsx
 │           ├── resourceViews.ts     # ResourceType → view component registry
@@ -183,7 +186,7 @@ innfiswindow/
 │           │   └── useColorScheme.ts
 │           ├── types/
 │           │   ├── k8s.ts               # All K8s* TypeScript interfaces
-│           │   └── resource.ts          # ResourceType union
+│           │   └── resource.ts          # ResourceType table: labels, tree placement, kinds
 │           └── components/
 │               ├── BottomDrawer.tsx, YamlEditPanel.tsx, YamlMonacoEditor.tsx
 │               ├── PodLogPanel.tsx, ShellPanel.tsx, PortForwardPanel.tsx

@@ -32,7 +32,7 @@ See `README.md` for the feature set and project structure, and `requirements.md`
 - `src/renderer/` — React app
   - `src/renderer/components/ui/` — shadcn/ui files and shared presentational components
   - `src/renderer/lib/` — `utils.ts` (`cn`, `filterResources`, `formatAge`), `themes.ts`, `yaml.ts`, `ipc-error.ts`, `resource-gvk.ts`
-  - `src/renderer/store/app.store.ts` — Zustand store
+  - `src/renderer/store/app.store.ts` — Zustand store, composed from `store/slices/*` (navigation, preferences, history, alarms, errors); shapes it holds live in `store/types.ts`
   - `src/renderer/src/` — app code: `App.tsx`, `resourceViews.ts`, `components/`, `hooks/`, `types/`
 
 Note the split: `src/renderer/src/` holds app code, while `src/renderer/{components,lib,store}/` sit one level up. Match the import depth of the file you're editing rather than guessing.
@@ -50,10 +50,10 @@ Check these before adding anything:
 
 1. Add the `K8s*` interface to `src/renderer/src/types/k8s.ts`.
 2. Add handler(s) to the right `src/main/handlers/<domain>.ts`.
-3. Add the channel to `IpcInvokeMap` in `src/shared/ipc.ts`, register it in `src/main/ipc/<domain>.ts`, and expose it in `src/preload/api.ts` (`call("<channel>")`). A channel missing from the map, or a handler whose arguments or result disagree with it, fails `npm run typecheck`.
-4. Add the type to `RESOURCE_TYPES` in `src/renderer/src/types/resource.ts`.
+3. Add the channel to `IpcInvokeMap` in `src/shared/ipc.ts`, register it in `src/main/ipc/<domain>.ts` with that module's `handle` (from `contextHandler`, which hands the handler the context's clients and types its arguments from the map), and expose it in `src/preload/api.ts` (`call("<channel>")`). A channel missing from the map, or a handler whose arguments or result disagree with it, fails `npm run typecheck`.
+4. Add an entry to `RESOURCE_TYPE_INFO` in `src/renderer/src/types/resource.ts`: its label, tree group and Kubernetes kind. The tree, the view tab captions and cross-reference links all read it.
 5. Write the view in `src/renderer/src/components/<Name>View.tsx`, modeled on a sibling.
-6. Register it in `src/renderer/src/resourceViews.ts` and add it to a tree group in `components/ui/TreeView.tsx`.
+6. Map the type to the view in `src/renderer/src/resourceViews.ts` — the build fails until you do.
 
 ### Lint rules that will fail you
 
@@ -93,7 +93,7 @@ main     → ipcMain.handle('k8s:pods:list', handler)
 ## k8s API notes
 
 - Use `@kubernetes/client-node`. All k8s API calls happen in the **main process** only, never in the renderer.
-- Handlers take an optional `contextName`. Get clients from `src/main/ipc/context-clients.ts`, which caches one client per kubeconfig context — do not call `loadFromDefault()` in a handler.
+- Handlers take an optional `contextName`. Get clients from `src/main/ipc/context-clients.ts`, which caches one client per kubeconfig context — do not call `loadFromDefault()` in a handler, and never use a default-context client in a handler. Register through `contextHandler` (`ipc/typed-ipc.ts`), which resolves the clients for you; use plain `ipcMain.handle` only when a handler must resolve them itself (e.g. after invalidating the context).
 - Serialize only plain data (no class instances) before sending over IPC. Map API objects into the `K8s*` shapes from `types/k8s.ts`.
 - Exec credential plugins (for EKS/AKS) are supported natively — do not disable them.
 

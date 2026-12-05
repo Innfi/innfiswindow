@@ -12,82 +12,28 @@ export function registerStorageHandlers(
   ipcMain: TypedIpcMain,
   getContextClients: GetContextClients,
 ): void {
-  ipcMain.handle(
-    "k8s:pvs:list",
-    (_e, args?: { contextName?: string; labelSelector?: string }) =>
-      listPVs(getContextClients(args?.contextName).coreV1, args?.labelSelector),
+  const handle = contextHandler(ipcMain, getContextClients)
+  handle("k8s:pvs:list", (c, args) => listPVs(c.coreV1, args?.labelSelector))
+  handle("k8s:pvcs:list", (c, args) => {
+    return listPVCs(c.coreV1, args?.namespace, c.storageV1, args?.labelSelector)
+  })
+  handle("k8s:pvc:expand", (c, args) => {
+    return expandPVC(
+      c.coreV1,
+      c.storageV1,
+      args.namespace,
+      args.name,
+      args.storage,
+    )
+  })
+  handle("k8s:storageclasses:list", (c, args) =>
+    listStorageClasses(c.storageV1, args?.labelSelector),
   )
-  ipcMain.handle(
-    "k8s:pvcs:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        namespace?: string
-        labelSelector?: string
-      },
-    ) => {
-      const clients = getContextClients(args?.contextName)
-      return listPVCs(
-        clients.coreV1,
-        args?.namespace,
-        clients.storageV1,
-        args?.labelSelector,
-      )
-    },
+  handle("k8s:volumesnapshots:list", (c, args) =>
+    listVolumeSnapshots(c.customObjects, args?.namespace, args?.labelSelector),
   )
-  ipcMain.handle(
-    "k8s:pvc:expand",
-    (
-      _e,
-      args: {
-        contextName?: string
-        namespace: string
-        name: string
-        storage: string
-      },
-    ) => {
-      const clients = getContextClients(args.contextName)
-      return expandPVC(
-        clients.coreV1,
-        clients.storageV1,
-        args.namespace,
-        args.name,
-        args.storage,
-      )
-    },
-  )
-  ipcMain.handle(
-    "k8s:storageclasses:list",
-    (_e, args?: { contextName?: string; labelSelector?: string }) =>
-      listStorageClasses(
-        getContextClients(args?.contextName).storageV1,
-        args?.labelSelector,
-      ),
-  )
-  ipcMain.handle(
-    "k8s:volumesnapshots:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        namespace?: string
-        labelSelector?: string
-      },
-    ) =>
-      listVolumeSnapshots(
-        getContextClients(args?.contextName).customObjects,
-        args?.namespace,
-        args?.labelSelector,
-      ),
-  )
-  ipcMain.handle(
-    "k8s:volumesnapshotclasses:list",
-    (_e, args?: { contextName?: string; labelSelector?: string }) =>
-      listVolumeSnapshotClasses(
-        getContextClients(args?.contextName).customObjects,
-        args?.labelSelector,
-      ),
+  handle("k8s:volumesnapshotclasses:list", (c, args) =>
+    listVolumeSnapshotClasses(c.customObjects, args?.labelSelector),
   )
 }
-import { TypedIpcMain } from "./typed-ipc"
+import { contextHandler, TypedIpcMain } from "./typed-ipc"

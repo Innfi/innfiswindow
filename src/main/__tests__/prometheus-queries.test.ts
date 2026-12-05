@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
 
-import { podMetricQueries, promStringLiteral } from "../prometheus-handlers"
+import { podMetricQueries, promStringLiteral } from "../handlers/prometheus"
 
 describe("promStringLiteral", () => {
   test("a plain name is just quoted", () => {

@@ -1,4 +1,3 @@
-import { CustomResourceRef } from "../handlers/types"
 import {
   getCustomResource,
   listCRDs,
@@ -10,53 +9,27 @@ export function registerCustomResourceHandlers(
   ipcMain: TypedIpcMain,
   getContextClients: GetContextClients,
 ): void {
-  ipcMain.handle(
-    "k8s:crds:list",
-    (_e, args?: { contextName?: string; labelSelector?: string }) =>
-      listCRDs(
-        getContextClients(args?.contextName).apiextensionsV1,
-        args?.labelSelector,
-      ),
+  const handle = contextHandler(ipcMain, getContextClients)
+  handle("k8s:crds:list", (c, args) =>
+    listCRDs(c.apiextensionsV1, args?.labelSelector),
   )
-  ipcMain.handle(
-    "k8s:customresources:list",
-    (
-      _e,
-      args: {
-        contextName?: string
-        namespace?: string
-        ref: CustomResourceRef
-        printerColumns?: string[]
-        labelSelector?: string
-      },
-    ) =>
-      listCustomResources(
-        getContextClients(args.contextName).customObjects,
-        args.ref,
-        args.printerColumns ?? [],
-        args.namespace,
-        args.labelSelector,
-      ),
+  handle("k8s:customresources:list", (c, args) =>
+    listCustomResources(
+      c.customObjects,
+      args.ref,
+      args.printerColumns ?? [],
+      args.namespace,
+      args.labelSelector,
+    ),
   )
-  ipcMain.handle(
-    "k8s:customresource:get",
-    (
-      _e,
-      args: {
-        contextName?: string
-        namespace?: string
-        name: string
-        ref: CustomResourceRef
-        printerColumns?: string[]
-      },
-    ) =>
-      getCustomResource(
-        getContextClients(args.contextName).customObjects,
-        args.ref,
-        args.name,
-        args.printerColumns ?? [],
-        args.namespace,
-      ),
+  handle("k8s:customresource:get", (c, args) =>
+    getCustomResource(
+      c.customObjects,
+      args.ref,
+      args.name,
+      args.printerColumns ?? [],
+      args.namespace,
+    ),
   )
 }
-import { TypedIpcMain } from "./typed-ipc"
+import { contextHandler, TypedIpcMain } from "./typed-ipc"

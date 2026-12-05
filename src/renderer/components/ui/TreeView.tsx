@@ -5,109 +5,39 @@ import * as Collapsible from "@radix-ui/react-collapsible"
 import { cn } from "../../lib/utils"
 import { SsmTunnelDialog } from "../../src/components/SsmTunnelDialog"
 import { K8sContext } from "../../src/types/k8s"
-import type { ResourceType } from "../../src/types/resource"
+import {
+  AWS_TREE_GROUPS,
+  CONTEXT_TREE_GROUPS,
+  type ResourceType,
+  resourceTypesIn,
+  resourceTypeTreeLabel,
+} from "../../src/types/resource"
 import { useAppStore } from "../../store/app.store"
 
-const groups: { label: string; items: ResourceType[] }[] = [
-  {
-    label: "Cluster",
-    items: ["Namespaces", "Nodes", "Events", "api-resources"],
-  },
-  {
-    label: "Workloads",
-    items: [
-      "Deployments",
-      "ReplicaSets",
-      "StatefulSets",
-      "DaemonSets",
-      "Pods",
-      "HPAs",
-      "Jobs",
-      "CronJobs",
-    ],
-  },
-  { label: "Configuration", items: ["ConfigMaps", "Secrets"] },
-  {
-    label: "Networking",
-    items: [
-      "Services",
-      "Ingresses",
-      "IngressClasses",
-      "NetworkPolicies",
-      "Endpoints",
-      "EndpointSlices",
-    ],
-  },
-  {
-    label: "Auth",
-    items: [
-      "ServiceAccounts",
-      "Roles",
-      "ClusterRoles",
-      "RoleBindings",
-      "ClusterRoleBindings",
-      "access-review",
-    ],
-  },
-  {
-    label: "Storage",
-    items: [
-      "PersistentVolumes",
-      "PersistentVolumeClaims",
-      "StorageClasses",
-      "VolumeSnapshots",
-      "VolumeSnapshotClasses",
-    ],
-  },
-  {
-    label: "Governance",
-    items: [
-      "ResourceQuotas",
-      "LimitRanges",
-      "PodDisruptionBudgets",
-      "PriorityClasses",
-      "ValidatingWebhookConfigurations",
-      "MutatingWebhookConfigurations",
-    ],
-  },
-  {
-    label: "Custom Resources",
-    items: ["CustomResourceDefinitions", "custom-resources"],
-  },
-]
+/** The groups under each context, as the resource type table places them. */
+const groups = CONTEXT_TREE_GROUPS.map((label) => ({
+  label,
+  items: resourceTypesIn("context", label),
+}))
 
-/** Tree labels for the leaves whose ResourceType name isn't presentable. */
-const itemLabels: Partial<Record<ResourceType, string>> = {
-  "api-resources": "API Resources",
-  ValidatingWebhookConfigurations: "Validating Webhooks",
-  MutatingWebhookConfigurations: "Mutating Webhooks",
-  "access-review": "Access Review",
-  CustomResourceDefinitions: "Definitions",
-  "custom-resources": "Browse objects",
-}
+/** A section's leaves with their tree captions. */
+const leaves = (
+  section: "aws" | "alarms" | "helm",
+  group?: string,
+): { label: string; type: ResourceType }[] =>
+  resourceTypesIn(section, group).map((type) => ({
+    label: resourceTypeTreeLabel(type),
+    type,
+  }))
 
 /** The global AWS section, read from the last awsinv scan. */
-const awsGroups: {
-  label: string
-  items: { label: string; type: ResourceType }[]
-}[] = [
-  {
-    label: "Network",
-    items: [
-      { label: "VPCs", type: "aws-vpcs" },
-      { label: "Subnets", type: "aws-subnets" },
-      { label: "Route Tables", type: "aws-route-tables" },
-      { label: "NAT Gateways", type: "aws-nat-gateways" },
-      { label: "Internet Gateways", type: "aws-internet-gateways" },
-      { label: "Egress-Only Gateways", type: "aws-egress-only-gateways" },
-      { label: "Transit Gateways", type: "aws-transit-gateways" },
-    ],
-  },
-  {
-    label: "IAM",
-    items: [{ label: "Principals", type: "aws-iam-principals" }],
-  },
-]
+const awsGroups = AWS_TREE_GROUPS.map((label) => ({
+  label,
+  items: leaves("aws", label),
+}))
+
+const alarmLeaves = leaves("alarms")
+const helmLeaves = leaves("helm")
 
 const clusterTypeBadgeClass: Record<string, string> = {
   EKS: "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300",
@@ -293,7 +223,7 @@ export function TreeView(): JSX.Element {
                           if (e.button === 1) selectLeaf(ctx.name, item, e)
                         }}
                       >
-                        {itemLabels[item] ?? item}
+                        {resourceTypeTreeLabel(item)}
                       </div>
                     ))}
                   </Collapsible.Content>
@@ -390,12 +320,7 @@ export function TreeView(): JSX.Element {
           </button>
         </Collapsible.Trigger>
         <Collapsible.Content>
-          {(
-            [
-              { label: "Rules", type: "alarm-rules" },
-              { label: "Active Alarms", type: "alarm-active" },
-            ] as const
-          ).map(({ label, type }) => (
+          {alarmLeaves.map(({ label, type }) => (
             <div
               key={type}
               className={cn(
@@ -485,12 +410,7 @@ export function TreeView(): JSX.Element {
           </button>
         </Collapsible.Trigger>
         <Collapsible.Content>
-          {(
-            [
-              { label: "Repositories", type: "helm-repositories" },
-              { label: "Releases", type: "helm-releases" },
-            ] as const
-          ).map(({ label, type }) => (
+          {helmLeaves.map(({ label, type }) => (
             <div
               key={type}
               className={cn(

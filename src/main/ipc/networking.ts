@@ -17,150 +17,42 @@ export function registerNetworkingHandlers(
   ipcMain: TypedIpcMain,
   getContextClients: GetContextClients,
 ): void {
-  ipcMain.handle(
-    "k8s:services:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        namespace?: string
-        labelSelector?: string
-      },
-    ) =>
-      listServices(
-        getContextClients(args?.contextName).coreV1,
-        args?.namespace,
-        args?.labelSelector,
-      ),
+  const handle = contextHandler(ipcMain, getContextClients)
+  handle("k8s:services:list", (c, args) =>
+    listServices(c.coreV1, args?.namespace, args?.labelSelector),
   )
-  ipcMain.handle(
-    "k8s:ingresses:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        namespace?: string
-        labelSelector?: string
-      },
-    ) =>
-      listIngresses(
-        getContextClients(args?.contextName).networkingV1,
-        args?.namespace,
-        args?.labelSelector,
-      ),
+  handle("k8s:ingresses:list", (c, args) =>
+    listIngresses(c.networkingV1, args?.namespace, args?.labelSelector),
   )
-  ipcMain.handle(
-    "k8s:ingressclasses:list",
-    (_e, args?: { contextName?: string; labelSelector?: string }) =>
-      listIngressClasses(
-        getContextClients(args?.contextName).networkingV1,
-        args?.labelSelector,
-      ),
+  handle("k8s:ingressclasses:list", (c, args) =>
+    listIngressClasses(c.networkingV1, args?.labelSelector),
   )
-  ipcMain.handle(
-    "k8s:connection:trace",
-    (
-      _e,
-      args: {
-        contextName?: string
-        kind: "Ingress" | "Service"
-        namespace: string
-        name: string
-      },
-    ) =>
-      traceConnection(
-        getContextClients(args.contextName),
-        args.kind,
-        args.namespace,
-        args.name,
-      ),
+  handle("k8s:connection:trace", (c, args) =>
+    traceConnection(c, args.kind, args.namespace, args.name),
   )
-  ipcMain.handle(
-    "k8s:networkpolicies:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        namespace?: string
-        labelSelector?: string
-      },
-    ) =>
-      listNetworkPolicies(
-        getContextClients(args?.contextName).networkingV1,
-        args?.namespace,
-        args?.labelSelector,
-      ),
+  handle("k8s:networkpolicies:list", (c, args) =>
+    listNetworkPolicies(c.networkingV1, args?.namespace, args?.labelSelector),
   )
-  ipcMain.handle(
-    "k8s:endpoints:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        namespace?: string
-        labelSelector?: string
-      },
-    ) =>
-      listEndpoints(
-        getContextClients(args?.contextName).coreV1,
-        args?.namespace,
-        args?.labelSelector,
-      ),
+  handle("k8s:endpoints:list", (c, args) =>
+    listEndpoints(c.coreV1, args?.namespace, args?.labelSelector),
   )
-  ipcMain.handle(
-    "k8s:endpointslices:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        namespace?: string
-        labelSelector?: string
-      },
-    ) =>
-      listEndpointSlices(
-        getContextClients(args?.contextName).discoveryV1,
-        args?.namespace,
-        args?.labelSelector,
-      ),
+  handle("k8s:endpointslices:list", (c, args) =>
+    listEndpointSlices(c.discoveryV1, args?.namespace, args?.labelSelector),
   )
 
   // The list handlers above return counts and summaries; these fetch the rules
   // and addresses behind them.
-  ipcMain.handle(
-    "k8s:ingress:get",
-    (_e, args: { contextName?: string; namespace: string; name: string }) =>
-      getIngress(
-        getContextClients(args.contextName).networkingV1,
-        args.namespace,
-        args.name,
-      ),
+  handle("k8s:ingress:get", (c, args) =>
+    getIngress(c.networkingV1, args.namespace, args.name),
   )
-  ipcMain.handle(
-    "k8s:networkpolicy:get",
-    (_e, args: { contextName?: string; namespace: string; name: string }) =>
-      getNetworkPolicy(
-        getContextClients(args.contextName).networkingV1,
-        args.namespace,
-        args.name,
-      ),
+  handle("k8s:networkpolicy:get", (c, args) =>
+    getNetworkPolicy(c.networkingV1, args.namespace, args.name),
   )
-  ipcMain.handle(
-    "k8s:endpoint:get",
-    (_e, args: { contextName?: string; namespace: string; name: string }) =>
-      getEndpoint(
-        getContextClients(args.contextName).coreV1,
-        args.namespace,
-        args.name,
-      ),
+  handle("k8s:endpoint:get", (c, args) =>
+    getEndpoint(c.coreV1, args.namespace, args.name),
   )
-  ipcMain.handle(
-    "k8s:endpointslice:get",
-    (_e, args: { contextName?: string; namespace: string; name: string }) =>
-      getEndpointSlice(
-        getContextClients(args.contextName).discoveryV1,
-        args.namespace,
-        args.name,
-      ),
+  handle("k8s:endpointslice:get", (c, args) =>
+    getEndpointSlice(c.discoveryV1, args.namespace, args.name),
   )
 }
-import { TypedIpcMain } from "./typed-ipc"
+import { contextHandler, TypedIpcMain } from "./typed-ipc"

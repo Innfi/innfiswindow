@@ -1,4 +1,3 @@
-import { DebugContainerRequest } from "../handlers/types"
 import {
   addEphemeralContainer,
   evictPod,
@@ -30,328 +29,88 @@ export function registerWorkloadHandlers(
   ipcMain: TypedIpcMain,
   getContextClients: GetContextClients,
 ): void {
-  ipcMain.handle(
-    "k8s:deployments:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        namespace?: string
-        labelSelector?: string
-      },
-    ) =>
-      listDeployments(
-        getContextClients(args?.contextName).appsV1,
-        args?.namespace,
-        args?.labelSelector,
-      ),
+  const handle = contextHandler(ipcMain, getContextClients)
+  handle("k8s:deployments:list", (c, args) =>
+    listDeployments(c.appsV1, args?.namespace, args?.labelSelector),
   )
-  ipcMain.handle(
-    "k8s:replicasets:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        namespace?: string
-        labelSelector?: string
-      },
-    ) =>
-      listReplicaSets(
-        getContextClients(args?.contextName).appsV1,
-        args?.namespace,
-        args?.labelSelector,
-      ),
+  handle("k8s:replicasets:list", (c, args) =>
+    listReplicaSets(c.appsV1, args?.namespace, args?.labelSelector),
   )
-  ipcMain.handle(
-    "k8s:pods:metrics",
-    (_e, args?: { contextName?: string; namespace?: string }) =>
-      getPodMetrics(
-        getContextClients(args?.contextName).customObjects,
-        args?.namespace,
-      ),
+  handle("k8s:pods:metrics", (c, args) =>
+    getPodMetrics(c.customObjects, args?.namespace),
   )
-  ipcMain.handle(
-    "k8s:pod:metrics",
-    (_e, args: { contextName?: string; namespace: string; name: string }) =>
-      getPodMetric(
-        getContextClients(args.contextName).customObjects,
-        args.namespace,
-        args.name,
-      ),
+  handle("k8s:pod:metrics", (c, args) =>
+    getPodMetric(c.customObjects, args.namespace, args.name),
   )
-  ipcMain.handle(
-    "k8s:pod:evict",
-    (
-      _e,
-      args: {
-        contextName?: string
-        namespace: string
-        name: string
-        options?: { gracePeriodSeconds?: number; dryRun?: boolean }
-      },
-    ) =>
-      evictPod(
-        getContextClients(args.contextName).coreV1,
-        args.namespace,
-        args.name,
-        args.options,
-      ),
+  handle("k8s:pod:evict", (c, args) =>
+    evictPod(c.coreV1, args.namespace, args.name, args.options),
   )
-  ipcMain.handle(
-    "k8s:pod:debug",
-    (
-      _e,
-      args: {
-        contextName?: string
-        namespace: string
-        name: string
-        request: DebugContainerRequest
-      },
-    ) =>
-      addEphemeralContainer(
-        getContextClients(args.contextName).coreV1,
-        args.namespace,
-        args.name,
-        args.request,
-      ),
+  handle("k8s:pod:debug", (c, args) =>
+    addEphemeralContainer(c.coreV1, args.namespace, args.name, args.request),
   )
-  ipcMain.handle(
-    "k8s:pods:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        namespace?: string
-        labelSelector?: string
-        fieldSelector?: string
-      },
-    ) => {
-      const clients = getContextClients(args?.contextName)
-      return listPods(
-        clients.coreV1,
-        args?.namespace,
-        clients.appsV1,
-        args?.labelSelector,
-        args?.fieldSelector,
-      )
-    },
+  handle("k8s:pods:list", (c, args) => {
+    return listPods(
+      c.coreV1,
+      args?.namespace,
+      c.appsV1,
+      args?.labelSelector,
+      args?.fieldSelector,
+    )
+  })
+  handle("k8s:daemonsets:list", (c, args) =>
+    listDaemonSets(c.appsV1, args?.namespace, args?.labelSelector),
   )
-  ipcMain.handle(
-    "k8s:daemonsets:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        namespace?: string
-        labelSelector?: string
-      },
-    ) =>
-      listDaemonSets(
-        getContextClients(args?.contextName).appsV1,
-        args?.namespace,
-        args?.labelSelector,
-      ),
-  )
-  ipcMain.handle(
-    "k8s:statefulsets:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        namespace?: string
-        labelSelector?: string
-      },
-    ) =>
-      listStatefulSets(
-        getContextClients(args?.contextName).appsV1,
-        args?.namespace,
-        args?.labelSelector,
-      ),
+  handle("k8s:statefulsets:list", (c, args) =>
+    listStatefulSets(c.appsV1, args?.namespace, args?.labelSelector),
   )
 
   // The list handlers above return summaries; these fetch the one object whose
   // detail panel is open.
-  ipcMain.handle(
-    "k8s:deployment:get",
-    (_e, args: { contextName?: string; namespace: string; name: string }) =>
-      getDeployment(
-        getContextClients(args.contextName).appsV1,
-        args.namespace,
-        args.name,
-      ),
+  handle("k8s:deployment:get", (c, args) =>
+    getDeployment(c.appsV1, args.namespace, args.name),
   )
-  ipcMain.handle(
-    "k8s:replicaset:get",
-    (_e, args: { contextName?: string; namespace: string; name: string }) =>
-      getReplicaSet(
-        getContextClients(args.contextName).appsV1,
-        args.namespace,
-        args.name,
-      ),
+  handle("k8s:replicaset:get", (c, args) =>
+    getReplicaSet(c.appsV1, args.namespace, args.name),
   )
-  ipcMain.handle(
-    "k8s:pod:get",
-    (_e, args: { contextName?: string; namespace: string; name: string }) => {
-      const clients = getContextClients(args.contextName)
-      return getPod(clients.coreV1, args.namespace, args.name, clients.appsV1)
-    },
+  handle("k8s:pod:get", (c, args) => {
+    return getPod(c.coreV1, args.namespace, args.name, c.appsV1)
+  })
+  handle("k8s:daemonset:get", (c, args) =>
+    getDaemonSet(c.appsV1, args.namespace, args.name),
   )
-  ipcMain.handle(
-    "k8s:daemonset:get",
-    (_e, args: { contextName?: string; namespace: string; name: string }) =>
-      getDaemonSet(
-        getContextClients(args.contextName).appsV1,
-        args.namespace,
-        args.name,
-      ),
-  )
-  ipcMain.handle(
-    "k8s:statefulset:get",
-    (_e, args: { contextName?: string; namespace: string; name: string }) =>
-      getStatefulSet(
-        getContextClients(args.contextName).appsV1,
-        args.namespace,
-        args.name,
-      ),
+  handle("k8s:statefulset:get", (c, args) =>
+    getStatefulSet(c.appsV1, args.namespace, args.name),
   )
 
-  ipcMain.handle(
-    "k8s:deployment:restart",
-    (_e, args: { contextName?: string; namespace: string; name: string }) =>
-      restartDeployment(
-        getContextClients(args.contextName).appsV1,
-        args.namespace,
-        args.name,
-      ),
+  handle("k8s:deployment:restart", (c, args) =>
+    restartDeployment(c.appsV1, args.namespace, args.name),
   )
-  ipcMain.handle(
-    "k8s:deployment:pause",
-    (
-      _e,
-      args: {
-        contextName?: string
-        namespace: string
-        name: string
-        paused: boolean
-      },
-    ) =>
-      setDeploymentPaused(
-        getContextClients(args.contextName).appsV1,
-        args.namespace,
-        args.name,
-        args.paused,
-      ),
+  handle("k8s:deployment:pause", (c, args) =>
+    setDeploymentPaused(c.appsV1, args.namespace, args.name, args.paused),
   )
-  ipcMain.handle(
-    "k8s:deployment:scale",
-    (
-      _e,
-      args: {
-        contextName?: string
-        namespace: string
-        name: string
-        replicas: number
-      },
-    ) =>
-      scaleDeployment(
-        getContextClients(args.contextName).appsV1,
-        args.namespace,
-        args.name,
-        args.replicas,
-      ),
+  handle("k8s:deployment:scale", (c, args) =>
+    scaleDeployment(c.appsV1, args.namespace, args.name, args.replicas),
   )
-  ipcMain.handle(
-    "k8s:deployment:history",
-    (
-      _e,
-      args: {
-        contextName?: string
-        namespace: string
-        name: string
-        selector: Record<string, string>
-      },
-    ) =>
-      listDeploymentHistory(
-        getContextClients(args.contextName).appsV1,
-        args.namespace,
-        args.name,
-        args.selector,
-      ),
+  handle("k8s:deployment:history", (c, args) =>
+    listDeploymentHistory(c.appsV1, args.namespace, args.name, args.selector),
   )
-  ipcMain.handle(
-    "k8s:deployment:rollback",
-    (
-      _e,
-      args: {
-        contextName?: string
-        namespace: string
-        name: string
-        revision: number
-      },
-    ) =>
-      rollbackDeployment(
-        getContextClients(args.contextName).appsV1,
-        args.namespace,
-        args.name,
-        args.revision,
-      ),
+  handle("k8s:deployment:rollback", (c, args) =>
+    rollbackDeployment(c.appsV1, args.namespace, args.name, args.revision),
   )
 
-  ipcMain.handle(
-    "k8s:statefulset:restart",
-    (_e, args: { contextName?: string; namespace: string; name: string }) =>
-      restartStatefulSet(
-        getContextClients(args.contextName).appsV1,
-        args.namespace,
-        args.name,
-      ),
+  handle("k8s:statefulset:restart", (c, args) =>
+    restartStatefulSet(c.appsV1, args.namespace, args.name),
   )
 
-  ipcMain.handle(
-    "k8s:statefulset:scale",
-    (
-      _e,
-      args: {
-        contextName?: string
-        namespace: string
-        name: string
-        replicas: number
-      },
-    ) =>
-      scaleStatefulSet(
-        getContextClients(args.contextName).appsV1,
-        args.namespace,
-        args.name,
-        args.replicas,
-      ),
+  handle("k8s:statefulset:scale", (c, args) =>
+    scaleStatefulSet(c.appsV1, args.namespace, args.name, args.replicas),
   )
-  ipcMain.handle(
-    "k8s:replicaset:scale",
-    (
-      _e,
-      args: {
-        contextName?: string
-        namespace: string
-        name: string
-        replicas: number
-      },
-    ) =>
-      scaleReplicaSet(
-        getContextClients(args.contextName).appsV1,
-        args.namespace,
-        args.name,
-        args.replicas,
-      ),
+  handle("k8s:replicaset:scale", (c, args) =>
+    scaleReplicaSet(c.appsV1, args.namespace, args.name, args.replicas),
   )
 
-  ipcMain.handle(
-    "k8s:daemonset:restart",
-    (_e, args: { contextName?: string; namespace: string; name: string }) =>
-      restartDaemonSet(
-        getContextClients(args.contextName).appsV1,
-        args.namespace,
-        args.name,
-      ),
+  handle("k8s:daemonset:restart", (c, args) =>
+    restartDaemonSet(c.appsV1, args.namespace, args.name),
   )
 }
-import { TypedIpcMain } from "./typed-ipc"
+import { contextHandler, TypedIpcMain } from "./typed-ipc"

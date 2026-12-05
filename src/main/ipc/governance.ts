@@ -14,93 +14,36 @@ export function registerGovernanceHandlers(
   ipcMain: TypedIpcMain,
   getContextClients: GetContextClients,
 ): void {
-  ipcMain.handle(
-    "k8s:resourcequotas:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        namespace?: string
-        labelSelector?: string
-      },
-    ) =>
-      listResourceQuotas(
-        getContextClients(args?.contextName).coreV1,
-        args?.namespace,
-        args?.labelSelector,
-      ),
+  const handle = contextHandler(ipcMain, getContextClients)
+  handle("k8s:resourcequotas:list", (c, args) =>
+    listResourceQuotas(c.coreV1, args?.namespace, args?.labelSelector),
   )
-  ipcMain.handle(
-    "k8s:limitranges:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        namespace?: string
-        labelSelector?: string
-      },
-    ) =>
-      listLimitRanges(
-        getContextClients(args?.contextName).coreV1,
-        args?.namespace,
-        args?.labelSelector,
-      ),
+  handle("k8s:limitranges:list", (c, args) =>
+    listLimitRanges(c.coreV1, args?.namespace, args?.labelSelector),
   )
-  ipcMain.handle(
-    "k8s:pdbs:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        namespace?: string
-        labelSelector?: string
-      },
-    ) =>
-      listPDBs(
-        getContextClients(args?.contextName).policyV1,
-        args?.namespace,
-        args?.labelSelector,
-      ),
+  handle("k8s:pdbs:list", (c, args) =>
+    listPDBs(c.policyV1, args?.namespace, args?.labelSelector),
   )
-  ipcMain.handle(
-    "k8s:priorityclasses:list",
-    (_e, args?: { contextName?: string; labelSelector?: string }) =>
-      listPriorityClasses(
-        getContextClients(args?.contextName).schedulingV1,
-        args?.labelSelector,
-      ),
+  handle("k8s:priorityclasses:list", (c, args) =>
+    listPriorityClasses(c.schedulingV1, args?.labelSelector),
   )
-  ipcMain.handle(
-    "k8s:validatingwebhookconfigurations:list",
-    (_e, args?: { contextName?: string; labelSelector?: string }) =>
-      listValidatingWebhookConfigurations(
-        getContextClients(args?.contextName).admissionregistrationV1,
-        args?.labelSelector,
-      ),
+  handle("k8s:validatingwebhookconfigurations:list", (c, args) =>
+    listValidatingWebhookConfigurations(
+      c.admissionregistrationV1,
+      args?.labelSelector,
+    ),
   )
-  ipcMain.handle(
-    "k8s:validatingwebhookconfiguration:get",
-    (_e, args: { contextName?: string; name: string }) =>
-      getValidatingWebhookConfiguration(
-        getContextClients(args?.contextName).admissionregistrationV1,
-        args.name,
-      ),
+  handle("k8s:validatingwebhookconfiguration:get", (c, args) =>
+    getValidatingWebhookConfiguration(c.admissionregistrationV1, args.name),
   )
-  ipcMain.handle(
-    "k8s:mutatingwebhookconfigurations:list",
-    (_e, args?: { contextName?: string; labelSelector?: string }) =>
-      listMutatingWebhookConfigurations(
-        getContextClients(args?.contextName).admissionregistrationV1,
-        args?.labelSelector,
-      ),
+  handle("k8s:mutatingwebhookconfigurations:list", (c, args) =>
+    listMutatingWebhookConfigurations(
+      c.admissionregistrationV1,
+      args?.labelSelector,
+    ),
   )
-  ipcMain.handle(
-    "k8s:mutatingwebhookconfiguration:get",
-    (_e, args: { contextName?: string; name: string }) =>
-      getMutatingWebhookConfiguration(
-        getContextClients(args?.contextName).admissionregistrationV1,
-        args.name,
-      ),
+  handle("k8s:mutatingwebhookconfiguration:get", (c, args) =>
+    getMutatingWebhookConfiguration(c.admissionregistrationV1, args.name),
   )
 }
-import { TypedIpcMain } from "./typed-ipc"
+import { contextHandler, TypedIpcMain } from "./typed-ipc"

@@ -2,8 +2,8 @@ import { app, safeStorage } from "electron"
 import * as fs from "fs"
 import { join } from "path"
 
-import type { AwsInventoryConfigState } from "../shared/aws"
-import { AwsInventory } from "./handlers/aws-inventory"
+import type { AwsInventoryConfigState } from "../../shared/aws"
+import { AwsInventory } from "./aws-inventory"
 
 interface StoredConfig {
   /** Base64 of the `safeStorage`-encrypted URL. Never plain text. */

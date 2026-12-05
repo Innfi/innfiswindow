@@ -12,91 +12,24 @@ export function registerBatchHandlers(
   ipcMain: TypedIpcMain,
   getContextClients: GetContextClients,
 ): void {
-  ipcMain.handle(
-    "k8s:jobs:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        namespace?: string
-        labelSelector?: string
-      },
-    ) =>
-      listJobs(
-        getContextClients(args?.contextName).batchV1,
-        args?.namespace,
-        args?.labelSelector,
-      ),
+  const handle = contextHandler(ipcMain, getContextClients)
+  handle("k8s:jobs:list", (c, args) =>
+    listJobs(c.batchV1, args?.namespace, args?.labelSelector),
   )
-  ipcMain.handle(
-    "k8s:cronjobs:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        namespace?: string
-        labelSelector?: string
-      },
-    ) =>
-      listCronJobs(
-        getContextClients(args?.contextName).batchV1,
-        args?.namespace,
-        args?.labelSelector,
-      ),
+  handle("k8s:cronjobs:list", (c, args) =>
+    listCronJobs(c.batchV1, args?.namespace, args?.labelSelector),
   )
-  ipcMain.handle(
-    "k8s:job:restart",
-    (_e, args: { contextName?: string; namespace: string; name: string }) =>
-      restartJob(
-        getContextClients(args.contextName).batchV1,
-        args.namespace,
-        args.name,
-      ),
+  handle("k8s:job:restart", (c, args) =>
+    restartJob(c.batchV1, args.namespace, args.name),
   )
-  ipcMain.handle(
-    "k8s:job:suspend",
-    (
-      _e,
-      args: {
-        contextName?: string
-        namespace: string
-        name: string
-        suspend: boolean
-      },
-    ) =>
-      setJobSuspend(
-        getContextClients(args.contextName).batchV1,
-        args.namespace,
-        args.name,
-        args.suspend,
-      ),
+  handle("k8s:job:suspend", (c, args) =>
+    setJobSuspend(c.batchV1, args.namespace, args.name, args.suspend),
   )
-  ipcMain.handle(
-    "k8s:cronjob:suspend",
-    (
-      _e,
-      args: {
-        contextName?: string
-        namespace: string
-        name: string
-        suspend: boolean
-      },
-    ) =>
-      setCronJobSuspend(
-        getContextClients(args.contextName).batchV1,
-        args.namespace,
-        args.name,
-        args.suspend,
-      ),
+  handle("k8s:cronjob:suspend", (c, args) =>
+    setCronJobSuspend(c.batchV1, args.namespace, args.name, args.suspend),
   )
-  ipcMain.handle(
-    "k8s:cronjob:trigger",
-    (_e, args: { contextName?: string; namespace: string; name: string }) =>
-      triggerCronJob(
-        getContextClients(args.contextName).batchV1,
-        args.namespace,
-        args.name,
-      ),
+  handle("k8s:cronjob:trigger", (c, args) =>
+    triggerCronJob(c.batchV1, args.namespace, args.name),
   )
 }
-import { TypedIpcMain } from "./typed-ipc"
+import { contextHandler, TypedIpcMain } from "./typed-ipc"

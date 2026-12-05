@@ -1,25 +1,19 @@
-import { PanelLeftClose, PanelLeftOpen, Pencil, Settings } from "lucide-react"
-import { Suspense, useCallback, useEffect, useRef, useState } from "react"
+import { PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react"
+import { Suspense, useCallback, useEffect, useState } from "react"
 
 import { ThemePicker } from "../components/ThemePicker"
-import { Button } from "../components/ui/Button"
 import { FieldSelectorInput } from "../components/ui/FieldSelectorInput"
 import { GlobalFooter } from "../components/ui/GlobalFooter"
 import { GlobalSearch } from "../components/ui/GlobalSearch"
-import { Input } from "../components/ui/Input"
 import { LabelSelectorInput } from "../components/ui/LabelSelectorInput"
 import { NameFilterInput } from "../components/ui/NameFilterInput"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "../components/ui/Popover"
 import { Toaster } from "../components/ui/Toaster"
 import { TreeView } from "../components/ui/TreeView"
 import { handleIpcError } from "../lib/ipc-error"
 import { applyTheme } from "../lib/themes"
 import { useAppStore } from "../store/app.store"
 import { BottomDrawer } from "./components/BottomDrawer"
+import { ContextChip } from "./components/ContextChip"
 import { SettingsDialog } from "./components/SettingsDialog"
 import { ViewTabBar } from "./components/ViewTabBar"
 import {
@@ -42,15 +36,10 @@ function App(): JSX.Element {
   const selectedNamespace = useAppStore((s) => s.selectedNamespace)
   const setSelectedNamespace = useAppStore((s) => s.setSelectedNamespace)
   const selectedContext = useAppStore((s) => s.selectedContext)
-  const contextAliases = useAppStore((s) => s.contextAliases)
-  const setContextAlias = useAppStore((s) => s.setContextAlias)
   const settingsOpen = useAppStore((s) => s.settingsOpen)
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen)
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed)
   const toggleSidebarCollapsed = useAppStore((s) => s.toggleSidebarCollapsed)
-  const [aliasPopoverOpen, setAliasPopoverOpen] = useState(false)
-  const [aliasInput, setAliasInput] = useState("")
-  const aliasInputRef = useRef<HTMLInputElement>(null)
   const [awsCredResult, setAwsCredResult] =
     useState<AwsCredentialResult | null>(null)
   const [connection, setConnection] = useState<ConnectionStatus | null>(null)
@@ -209,88 +198,9 @@ function App(): JSX.Element {
               {clusterType}
             </span>
           )}
-          {showContextChips &&
-            (selectedContext ?? currentContext) &&
-            (() => {
-              const rawCtx = selectedContext ?? currentContext
-              const alias = contextAliases[rawCtx]
-              return (
-                <div className="flex items-center gap-1">
-                  <span
-                    className="rounded border px-2 py-0.5 text-xs"
-                    title={alias ? rawCtx : undefined}
-                  >
-                    {alias ?? rawCtx}
-                  </span>
-                  <Popover
-                    open={aliasPopoverOpen}
-                    onOpenChange={(open) => {
-                      setAliasPopoverOpen(open)
-                      if (open) {
-                        setAliasInput(contextAliases[rawCtx] ?? "")
-                        setTimeout(() => aliasInputRef.current?.focus(), 50)
-                      }
-                    }}
-                  >
-                    <PopoverTrigger asChild>
-                      <button
-                        className="rounded p-0.5 hover:bg-muted"
-                        aria-label="Edit context alias"
-                      >
-                        <Pencil className="h-3 w-3" />
-                      </button>
-                    </PopoverTrigger>
-                    <PopoverContent align="end" className="w-64">
-                      <p className="text-xs font-semibold mb-1">
-                        Context alias
-                      </p>
-                      <p className="text-xs text-muted-foreground mb-2 break-all">
-                        {rawCtx}
-                      </p>
-                      <Input
-                        ref={aliasInputRef}
-                        value={aliasInput}
-                        onChange={(e) => setAliasInput(e.target.value)}
-                        placeholder="Short display name…"
-                        maxLength={64}
-                        className="mb-2 h-7 text-xs"
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            setContextAlias(rawCtx, aliasInput)
-                            setAliasPopoverOpen(false)
-                          } else if (e.key === "Escape") {
-                            setAliasPopoverOpen(false)
-                          }
-                        }}
-                      />
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          className="h-6 text-xs flex-1"
-                          onClick={() => {
-                            setContextAlias(rawCtx, aliasInput)
-                            setAliasPopoverOpen(false)
-                          }}
-                        >
-                          Save
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-6 text-xs flex-1"
-                          onClick={() => {
-                            setContextAlias(rawCtx, "")
-                            setAliasPopoverOpen(false)
-                          }}
-                        >
-                          Clear
-                        </Button>
-                      </div>
-                    </PopoverContent>
-                  </Popover>
-                </div>
-              )
-            })()}
+          {showContextChips && (selectedContext ?? currentContext) && (
+            <ContextChip contextName={selectedContext ?? currentContext} />
+          )}
         </div>
 
         {/* View tabs: each holds a cluster, resource type and drawer */}

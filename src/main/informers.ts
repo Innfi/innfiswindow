@@ -109,172 +109,164 @@ type WatchSource = {
     namespace: string | undefined,
     labelSelector: string | undefined,
   ) => Promise<KubernetesListObject<KubernetesObject>>
-} & (
+} & Mapper
+
+/** A watched object's row summary. `makeMap` is for a mapper that needs more
+ *  than the object, read once when the watch starts rather than per event. */
+type Mapper =
   | { map: (obj: KubernetesObject) => unknown }
-  /** For a mapper that needs more than the object, read once when the watch
-   *  starts rather than per event. */
   | {
       makeMap: (
         clients: ApiClients,
       ) => Promise<(obj: KubernetesObject) => unknown>
     }
-)
+
+type ListResult = Promise<KubernetesListObject<KubernetesObject>>
+
+/** The collection path for `plural` under `prefix` (`/api/v1`,
+ *  `/apis/apps/v1`, …): one namespace's, or every namespace's. */
+function collectionPath(
+  prefix: string,
+  plural: string,
+  ns: string | undefined,
+): string {
+  return ns ? `${prefix}/namespaces/${ns}/${plural}` : `${prefix}/${plural}`
+}
+
+/**
+ * A namespaced kind: watched in one namespace when the view has one, else
+ * across all of them — the same split every `list*` handler makes, with the
+ * matching pair of list calls.
+ */
+function namespacedSource(
+  prefix: string,
+  plural: string,
+  listNamespaced: (
+    c: ApiClients,
+    args: { namespace: string; labelSelector?: string },
+  ) => ListResult,
+  listAll: (c: ApiClients, args: { labelSelector?: string }) => ListResult,
+  mapper: Mapper,
+): WatchSource {
+  return {
+    path: (ns) => collectionPath(prefix, plural, ns),
+    list: (c, ns, labelSelector) =>
+      ns
+        ? listNamespaced(c, { namespace: ns, labelSelector })
+        : listAll(c, { labelSelector }),
+    ...mapper,
+  }
+}
 
 const SOURCES: Record<Exclude<WatchResource, "pods">, WatchSource> = {
-  events: {
-    path: (ns) => (ns ? `/api/v1/namespaces/${ns}/events` : "/api/v1/events"),
-    list: (c, ns, labelSelector) =>
-      ns
-        ? c.coreV1.listNamespacedEvent({ namespace: ns, labelSelector })
-        : c.coreV1.listEventForAllNamespaces({ labelSelector }),
-    map: (obj) => mapEvent(obj as CoreV1Event),
-  },
-  deployments: {
-    path: (ns) =>
-      ns
-        ? `/apis/apps/v1/namespaces/${ns}/deployments`
-        : "/apis/apps/v1/deployments",
-    list: (c, ns, labelSelector) =>
-      ns
-        ? c.appsV1.listNamespacedDeployment({ namespace: ns, labelSelector })
-        : c.appsV1.listDeploymentForAllNamespaces({ labelSelector }),
-    map: (obj) => mapDeploymentSummary(obj as V1Deployment),
-  },
+  events: namespacedSource(
+    "/api/v1",
+    "events",
+    (c, a) => c.coreV1.listNamespacedEvent(a),
+    (c, a) => c.coreV1.listEventForAllNamespaces(a),
+    { map: (obj) => mapEvent(obj as CoreV1Event) },
+  ),
+  deployments: namespacedSource(
+    "/apis/apps/v1",
+    "deployments",
+    (c, a) => c.appsV1.listNamespacedDeployment(a),
+    (c, a) => c.appsV1.listDeploymentForAllNamespaces(a),
+    { map: (obj) => mapDeploymentSummary(obj as V1Deployment) },
+  ),
   // Its own informer, filtered by the view's selector — not the unfiltered
   // owners informer the pods entry runs, which only resolves owner names.
-  replicasets: {
-    path: (ns) =>
-      ns
-        ? `/apis/apps/v1/namespaces/${ns}/replicasets`
-        : "/apis/apps/v1/replicasets",
-    list: (c, ns, labelSelector) =>
-      ns
-        ? c.appsV1.listNamespacedReplicaSet({ namespace: ns, labelSelector })
-        : c.appsV1.listReplicaSetForAllNamespaces({ labelSelector }),
-    map: (obj) => mapReplicaSetSummary(obj as V1ReplicaSet),
-  },
-  statefulsets: {
-    path: (ns) =>
-      ns
-        ? `/apis/apps/v1/namespaces/${ns}/statefulsets`
-        : "/apis/apps/v1/statefulsets",
-    list: (c, ns, labelSelector) =>
-      ns
-        ? c.appsV1.listNamespacedStatefulSet({ namespace: ns, labelSelector })
-        : c.appsV1.listStatefulSetForAllNamespaces({ labelSelector }),
-    map: (obj) => mapStatefulSetSummary(obj as V1StatefulSet),
-  },
-  daemonsets: {
-    path: (ns) =>
-      ns
-        ? `/apis/apps/v1/namespaces/${ns}/daemonsets`
-        : "/apis/apps/v1/daemonsets",
-    list: (c, ns, labelSelector) =>
-      ns
-        ? c.appsV1.listNamespacedDaemonSet({ namespace: ns, labelSelector })
-        : c.appsV1.listDaemonSetForAllNamespaces({ labelSelector }),
-    map: (obj) => mapDaemonSetSummary(obj as V1DaemonSet),
-  },
-  jobs: {
-    path: (ns) =>
-      ns ? `/apis/batch/v1/namespaces/${ns}/jobs` : "/apis/batch/v1/jobs",
-    list: (c, ns, labelSelector) =>
-      ns
-        ? c.batchV1.listNamespacedJob({ namespace: ns, labelSelector })
-        : c.batchV1.listJobForAllNamespaces({ labelSelector }),
-    map: (obj) => mapJob(obj as V1Job),
-  },
-  cronjobs: {
-    path: (ns) =>
-      ns
-        ? `/apis/batch/v1/namespaces/${ns}/cronjobs`
-        : "/apis/batch/v1/cronjobs",
-    list: (c, ns, labelSelector) =>
-      ns
-        ? c.batchV1.listNamespacedCronJob({ namespace: ns, labelSelector })
-        : c.batchV1.listCronJobForAllNamespaces({ labelSelector }),
-    map: (obj) => mapCronJob(obj as V1CronJob),
-  },
-  services: {
-    path: (ns) =>
-      ns ? `/api/v1/namespaces/${ns}/services` : "/api/v1/services",
-    list: (c, ns, labelSelector) =>
-      ns
-        ? c.coreV1.listNamespacedService({ namespace: ns, labelSelector })
-        : c.coreV1.listServiceForAllNamespaces({ labelSelector }),
-    map: (obj) => mapService(obj as V1Service),
-  },
+  replicasets: namespacedSource(
+    "/apis/apps/v1",
+    "replicasets",
+    (c, a) => c.appsV1.listNamespacedReplicaSet(a),
+    (c, a) => c.appsV1.listReplicaSetForAllNamespaces(a),
+    { map: (obj) => mapReplicaSetSummary(obj as V1ReplicaSet) },
+  ),
+  statefulsets: namespacedSource(
+    "/apis/apps/v1",
+    "statefulsets",
+    (c, a) => c.appsV1.listNamespacedStatefulSet(a),
+    (c, a) => c.appsV1.listStatefulSetForAllNamespaces(a),
+    { map: (obj) => mapStatefulSetSummary(obj as V1StatefulSet) },
+  ),
+  daemonsets: namespacedSource(
+    "/apis/apps/v1",
+    "daemonsets",
+    (c, a) => c.appsV1.listNamespacedDaemonSet(a),
+    (c, a) => c.appsV1.listDaemonSetForAllNamespaces(a),
+    { map: (obj) => mapDaemonSetSummary(obj as V1DaemonSet) },
+  ),
+  jobs: namespacedSource(
+    "/apis/batch/v1",
+    "jobs",
+    (c, a) => c.batchV1.listNamespacedJob(a),
+    (c, a) => c.batchV1.listJobForAllNamespaces(a),
+    { map: (obj) => mapJob(obj as V1Job) },
+  ),
+  cronjobs: namespacedSource(
+    "/apis/batch/v1",
+    "cronjobs",
+    (c, a) => c.batchV1.listNamespacedCronJob(a),
+    (c, a) => c.batchV1.listCronJobForAllNamespaces(a),
+    { map: (obj) => mapCronJob(obj as V1CronJob) },
+  ),
+  services: namespacedSource(
+    "/api/v1",
+    "services",
+    (c, a) => c.coreV1.listNamespacedService(a),
+    (c, a) => c.coreV1.listServiceForAllNamespaces(a),
+    { map: (obj) => mapService(obj as V1Service) },
+  ),
   nodes: {
     clusterScoped: true,
     path: () => "/api/v1/nodes",
     list: (c, _ns, labelSelector) => c.coreV1.listNode({ labelSelector }),
     map: (obj) => mapNode(obj as V1Node),
   },
-  ingresses: {
-    path: (ns) =>
-      ns
-        ? `/apis/networking.k8s.io/v1/namespaces/${ns}/ingresses`
-        : "/apis/networking.k8s.io/v1/ingresses",
-    list: (c, ns, labelSelector) =>
-      ns
-        ? c.networkingV1.listNamespacedIngress({ namespace: ns, labelSelector })
-        : c.networkingV1.listIngressForAllNamespaces({ labelSelector }),
-    map: (obj) => mapIngressSummary(obj as V1Ingress),
-  },
-  configmaps: {
-    path: (ns) =>
-      ns ? `/api/v1/namespaces/${ns}/configmaps` : "/api/v1/configmaps",
-    list: (c, ns, labelSelector) =>
-      ns
-        ? c.coreV1.listNamespacedConfigMap({ namespace: ns, labelSelector })
-        : c.coreV1.listConfigMapForAllNamespaces({ labelSelector }),
-    map: (obj) => mapConfigMapSummary(obj as V1ConfigMap),
-  },
+  ingresses: namespacedSource(
+    "/apis/networking.k8s.io/v1",
+    "ingresses",
+    (c, a) => c.networkingV1.listNamespacedIngress(a),
+    (c, a) => c.networkingV1.listIngressForAllNamespaces(a),
+    { map: (obj) => mapIngressSummary(obj as V1Ingress) },
+  ),
+  configmaps: namespacedSource(
+    "/api/v1",
+    "configmaps",
+    (c, a) => c.coreV1.listNamespacedConfigMap(a),
+    (c, a) => c.coreV1.listConfigMapForAllNamespaces(a),
+    { map: (obj) => mapConfigMapSummary(obj as V1ConfigMap) },
+  ),
   // The informer's cache holds the values, but they stay in the main process:
   // the summary carries key names only, as `listSecrets` does.
-  secrets: {
-    path: (ns) => (ns ? `/api/v1/namespaces/${ns}/secrets` : "/api/v1/secrets"),
-    list: (c, ns, labelSelector) =>
-      ns
-        ? c.coreV1.listNamespacedSecret({ namespace: ns, labelSelector })
-        : c.coreV1.listSecretForAllNamespaces({ labelSelector }),
-    map: (obj) => mapSecretSummary(obj as V1Secret),
-  },
+  secrets: namespacedSource(
+    "/api/v1",
+    "secrets",
+    (c, a) => c.coreV1.listNamespacedSecret(a),
+    (c, a) => c.coreV1.listSecretForAllNamespaces(a),
+    { map: (obj) => mapSecretSummary(obj as V1Secret) },
+  ),
   // Which classes allow expansion is read when the watch starts, so a
   // StorageClass edited afterwards shows up on the next re-subscribe.
-  persistentvolumeclaims: {
-    path: (ns) =>
-      ns
-        ? `/api/v1/namespaces/${ns}/persistentvolumeclaims`
-        : "/api/v1/persistentvolumeclaims",
-    list: (c, ns, labelSelector) =>
-      ns
-        ? c.coreV1.listNamespacedPersistentVolumeClaim({
-            namespace: ns,
-            labelSelector,
-          })
-        : c.coreV1.listPersistentVolumeClaimForAllNamespaces({ labelSelector }),
-    makeMap: async (c) => {
-      const expansion = await storageClassExpansion(c.storageV1)
-      return (obj) => mapPVC(obj as V1PersistentVolumeClaim, expansion)
+  persistentvolumeclaims: namespacedSource(
+    "/api/v1",
+    "persistentvolumeclaims",
+    (c, a) => c.coreV1.listNamespacedPersistentVolumeClaim(a),
+    (c, a) => c.coreV1.listPersistentVolumeClaimForAllNamespaces(a),
+    {
+      makeMap: async (c) => {
+        const expansion = await storageClassExpansion(c.storageV1)
+        return (obj) => mapPVC(obj as V1PersistentVolumeClaim, expansion)
+      },
     },
-  },
-  horizontalpodautoscalers: {
-    path: (ns) =>
-      ns
-        ? `/apis/autoscaling/v2/namespaces/${ns}/horizontalpodautoscalers`
-        : "/apis/autoscaling/v2/horizontalpodautoscalers",
-    list: (c, ns, labelSelector) =>
-      ns
-        ? c.autoscalingV2.listNamespacedHorizontalPodAutoscaler({
-            namespace: ns,
-            labelSelector,
-          })
-        : c.autoscalingV2.listHorizontalPodAutoscalerForAllNamespaces({
-            labelSelector,
-          }),
-    map: (obj) => toHPAInfo(obj as V2HorizontalPodAutoscaler),
-  },
+  ),
+  horizontalpodautoscalers: namespacedSource(
+    "/apis/autoscaling/v2",
+    "horizontalpodautoscalers",
+    (c, a) => c.autoscalingV2.listNamespacedHorizontalPodAutoscaler(a),
+    (c, a) => c.autoscalingV2.listHorizontalPodAutoscalerForAllNamespaces(a),
+    { map: (obj) => toHPAInfo(obj as V2HorizontalPodAutoscaler) },
+  ),
 }
 
 function isClusterScoped(resource: WatchResource): boolean {
@@ -462,7 +454,7 @@ async function createEntry(
   if (args.resource === "pods") {
     informer = makeInformer<V1Pod>(
       kc,
-      ns ? `/api/v1/namespaces/${ns}/pods` : "/api/v1/pods",
+      collectionPath("/api/v1", "pods", ns),
       () =>
         ns
           ? clients.coreV1.listNamespacedPod({ namespace: ns, labelSelector })
@@ -552,9 +544,7 @@ async function startReplicaSetOwners(
   // here would drop the owners the pods being watched need resolved.
   const informer = makeInformer<V1ReplicaSet>(
     kc,
-    ns
-      ? `/apis/apps/v1/namespaces/${ns}/replicasets`
-      : "/apis/apps/v1/replicasets",
+    collectionPath("/apis/apps/v1", "replicasets", ns),
     () =>
       ns
         ? clients.appsV1.listNamespacedReplicaSet({ namespace: ns })

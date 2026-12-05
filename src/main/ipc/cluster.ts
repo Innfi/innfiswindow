@@ -1,6 +1,5 @@
 import { KubeConfig } from "@kubernetes/client-node"
 
-import { DrainOptions, NodeLabelUpdate, NodeTaint } from "../handlers/types"
 import {
   checkConnection,
   drainNode,
@@ -22,99 +21,36 @@ export function registerClusterHandlers(
   getContextClients: GetContextClients,
   invalidateContext: InvalidateContext,
 ): void {
+  const handle = contextHandler(ipcMain, getContextClients)
   ipcMain.handle("k8s:contexts:list", () => listContexts(kc))
   ipcMain.handle("k8s:context:current", () => getCurrentContext(kc))
   ipcMain.handle("k8s:cluster:type", () => getClusterType(kc))
-  ipcMain.handle(
-    "k8s:namespaces:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        labelSelector?: string
-        fieldSelector?: string
-      },
-    ) =>
-      listNamespaces(
-        getContextClients(args?.contextName).coreV1,
-        args?.labelSelector,
-        args?.fieldSelector,
-      ),
+  handle("k8s:namespaces:list", (c, args) =>
+    listNamespaces(c.coreV1, args?.labelSelector, args?.fieldSelector),
   )
-  ipcMain.handle(
-    "k8s:nodes:list",
-    (
-      _e,
-      args?: {
-        contextName?: string
-        labelSelector?: string
-        fieldSelector?: string
-      },
-    ) =>
-      listNodes(
-        getContextClients(args?.contextName).coreV1,
-        args?.labelSelector,
-        args?.fieldSelector,
-      ),
+  handle("k8s:nodes:list", (c, args) =>
+    listNodes(c.coreV1, args?.labelSelector, args?.fieldSelector),
   )
-  ipcMain.handle("k8s:node:metrics", (_e, args?: { contextName?: string }) =>
-    getNodeMetrics(getContextClients(args?.contextName).customObjects),
+  handle("k8s:node:metrics", (c) => getNodeMetrics(c.customObjects))
+  handle("k8s:node:cordon", (c, args) =>
+    setNodeSchedulable(c.coreV1, args.name, args.schedulable),
   )
-  ipcMain.handle(
-    "k8s:node:cordon",
-    (_e, args: { contextName?: string; name: string; schedulable: boolean }) =>
-      setNodeSchedulable(
-        getContextClients(args.contextName).coreV1,
-        args.name,
-        args.schedulable,
-      ),
+  handle("k8s:node:drain", (c, args) =>
+    drainNode(c.coreV1, args.name, args.options),
   )
-  ipcMain.handle(
-    "k8s:node:drain",
-    (
-      _e,
-      args: { contextName?: string; name: string; options?: DrainOptions },
-    ) =>
-      drainNode(
-        getContextClients(args.contextName).coreV1,
-        args.name,
-        args.options,
-      ),
+  handle("k8s:node:labels:update", (c, args) =>
+    updateNodeLabels(c.coreV1, args.name, args.update),
   )
-  ipcMain.handle(
-    "k8s:node:labels:update",
-    (
-      _e,
-      args: { contextName?: string; name: string; update: NodeLabelUpdate },
-    ) =>
-      updateNodeLabels(
-        getContextClients(args.contextName).coreV1,
-        args.name,
-        args.update,
-      ),
+  handle("k8s:node:taints:update", (c, args) =>
+    updateNodeTaints(c.coreV1, args.name, args.taints),
   )
-  ipcMain.handle(
-    "k8s:node:taints:update",
-    (_e, args: { contextName?: string; name: string; taints: NodeTaint[] }) =>
-      updateNodeTaints(
-        getContextClients(args.contextName).coreV1,
-        args.name,
-        args.taints,
-      ),
-  )
-  ipcMain.handle(
-    "k8s:connection:check",
-    (_e, args?: { contextName?: string }) =>
-      checkConnection(getContextClients(args?.contextName).coreV1),
-  )
+  handle("k8s:connection:check", (c) => checkConnection(c.coreV1))
   // Reconnect: drop any cached client so the exec credential plugin re-runs,
-  // then probe again.
-  ipcMain.handle(
-    "k8s:connection:reconnect",
-    (_e, args?: { contextName?: string }) => {
-      invalidateContext(args?.contextName)
-      return checkConnection(getContextClients(args?.contextName).coreV1)
-    },
-  )
+  // then probe again. Not `handle`: that resolves the clients before the
+  // handler runs, which would probe with the client just invalidated.
+  ipcMain.handle("k8s:connection:reconnect", (_e, args) => {
+    invalidateContext(args?.contextName)
+    return checkConnection(getContextClients(args?.contextName).coreV1)
+  })
 }
-import { TypedIpcMain } from "./typed-ipc"
+import { contextHandler, TypedIpcMain } from "./typed-ipc"

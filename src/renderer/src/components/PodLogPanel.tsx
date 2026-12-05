@@ -8,13 +8,13 @@ import {
   useState,
 } from "react"
 import { toast } from "sonner"
-import { useAppStore } from "@store/app.store"
 import { useVirtualizer } from "@tanstack/react-virtual"
 
 import { Button } from "../../components/ui/Button"
 import { normalizeIpcError } from "../../lib/ipc-error"
 import { type LogLevel, parseLogLine } from "../../lib/log-format"
 import { formatBytes } from "../../lib/utils"
+import { useAppStore } from "../../store/app.store"
 
 /** Read-option choices, kept short: these are the ones worth a click. */
 const TAIL_CHOICES: { label: string; value: number | null }[] = [

@@ -3,7 +3,7 @@ import {
   getPodMetrics,
   getPrometheusConfig,
   setPrometheusConfig,
-} from "../prometheus-handlers"
+} from "../handlers/prometheus"
 import { GetKubeConfig } from "./context-clients"
 
 export function registerPrometheusHandlers(

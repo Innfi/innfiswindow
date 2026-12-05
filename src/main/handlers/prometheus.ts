@@ -11,7 +11,7 @@ import type {
   PodMetricsResult,
   PrometheusConfig,
   PrometheusDiscoveryResult,
-} from "../shared/ipc"
+} from "../../shared/ipc"
 
 export type {
   DataPoint,

@@ -3,31 +3,7 @@ import { Plus, X } from "lucide-react"
 import { cn } from "../../lib/utils"
 import type { ViewSnapshot } from "../../store/app.store"
 import { useAppStore } from "../../store/app.store"
-import type { ResourceType } from "../types/resource"
-
-/** Tab captions for the views whose ResourceType id isn't presentable. */
-const viewLabels: Partial<Record<ResourceType, string>> = {
-  overview: "Overview",
-  history: "History",
-  "custom-stream": "Custom Stream",
-  "helm-repositories": "Helm Repositories",
-  "helm-releases": "Helm Releases",
-  "alarm-rules": "Alarm Rules",
-  "alarm-active": "Active Alarms",
-  "api-resources": "API Resources",
-  "access-review": "Access Review",
-  "custom-resources": "Custom Resources",
-  ValidatingWebhookConfigurations: "Validating Webhooks",
-  MutatingWebhookConfigurations: "Mutating Webhooks",
-  "aws-vpcs": "VPCs",
-  "aws-subnets": "Subnets",
-  "aws-route-tables": "Route Tables",
-  "aws-nat-gateways": "NAT Gateways",
-  "aws-internet-gateways": "Internet Gateways",
-  "aws-egress-only-gateways": "Egress-Only Gateways",
-  "aws-transit-gateways": "Transit Gateways",
-  "aws-iam-principals": "IAM Principals",
-}
+import { resourceTypeLabel } from "../types/resource"
 
 type ViewFields = Pick<
   ViewSnapshot,
@@ -69,7 +45,7 @@ export function ViewTabBar(): JSX.Element {
         const ctx = view.selectedContext
         const ctxLabel = ctx === null ? null : (contextAliases[ctx] ?? ctx)
         const type = view.selectedResourceType
-        const typeLabel = type ? (viewLabels[type] ?? type) : "Empty"
+        const typeLabel = type ? resourceTypeLabel(type) : "Empty"
         const selected = itemName(view.selectedItem)
         const drawerCount = view.drawerTabs.length
         const title = [ctxLabel, typeLabel, selected]

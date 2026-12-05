@@ -3,7 +3,7 @@ import * as http from "http"
 import { homedir } from "os"
 import { join } from "path"
 
-import type { AwsCredentialResult } from "../shared/ipc"
+import type { AwsCredentialResult } from "../../shared/ipc"
 
 export type { AwsCredentialResult }
 

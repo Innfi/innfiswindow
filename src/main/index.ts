@@ -19,7 +19,8 @@ import {
   StorageV1Api,
 } from "@kubernetes/client-node"
 
-import { awsInventory } from "./aws-inventory"
+import { awsInventory } from "./handlers/aws-inventory-config"
+import { checkPrometheusConnectivity } from "./handlers/prometheus"
 import { stopAllWatches } from "./informers"
 import { registerAlarmHandlers } from "./ipc/alarm"
 import { registerApplyHandlers } from "./ipc/apply"
@@ -48,7 +49,6 @@ import { registerSsmHandlers } from "./ipc/ssm"
 import { registerStorageHandlers } from "./ipc/storage"
 import { registerWatchHandlers } from "./ipc/watch"
 import { registerWorkloadHandlers } from "./ipc/workload"
-import { checkPrometheusConnectivity } from "./prometheus-handlers"
 
 const kc = new KubeConfig()
 kc.loadFromDefault()

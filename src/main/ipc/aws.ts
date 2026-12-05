@@ -2,13 +2,13 @@ import { BrowserWindow } from "electron"
 
 import type { AwsResourceKind, AwsRowByKind, AwsScope } from "../../shared/aws"
 import type { ContextArgs } from "../../shared/ipc"
-import { checkAwsCredentials } from "../aws-handlers"
+import { checkAwsCredentials } from "../handlers/aws-credentials"
 import {
   awsInventory,
   getAwsInventoryConfig,
   setAwsInventoryChangeListener,
   setAwsInventoryDatabaseUrl,
-} from "../aws-inventory"
+} from "../handlers/aws-inventory-config"
 import { parseEksClusterArn } from "../handlers/cluster"
 import { GetKubeConfig } from "./context-clients"
 import { sendToRenderer, TypedIpcMain } from "./typed-ipc"
