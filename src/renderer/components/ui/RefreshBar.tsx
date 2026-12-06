@@ -1,6 +1,7 @@
 import { RefreshCw } from "lucide-react"
 import { useEffect, useState } from "react"
 
+import { usePolling } from "../../src/hooks/usePolling"
 import { type RefreshIntervalValue, useAppStore } from "../../store/app.store"
 import { Button } from "./Button"
 
@@ -15,14 +16,17 @@ export function RefreshBar({
   const refreshInterval = useAppStore((s) => s.refreshInterval)
   const setRefreshInterval = useAppStore((s) => s.setRefreshInterval)
 
-  useEffect(() => {
+  const update = (): void => {
     if (lastRefreshedAt === null) return
-    const update = (): void =>
-      setSecondsAgo(Math.floor((Date.now() - lastRefreshedAt) / 1000))
-    update()
-    const id = setInterval(update, 1000)
-    return () => clearInterval(id)
-  }, [lastRefreshedAt])
+    setSecondsAgo(Math.floor((Date.now() - lastRefreshedAt) / 1000))
+  }
+  useEffect(update, [lastRefreshedAt])
+  // Ticks only while the window is on screen: the label is all it updates.
+  usePolling(update, {
+    intervalMs: 1000,
+    enabled: lastRefreshedAt !== null,
+    restartKey: String(lastRefreshedAt),
+  })
 
   return (
     <div className="flex items-center gap-2">

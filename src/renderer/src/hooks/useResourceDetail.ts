@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
 import { normalizeIpcError } from "../../lib/ipc-error"
-import { useAppStore } from "../../store/app.store"
+import { usePolling } from "./usePolling"
 
 export type ResourceDetailFetcher<T> = (
   ctx: string | undefined,
@@ -33,7 +33,6 @@ export function useResourceDetail<T>(
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const refreshInterval = useAppStore((s) => s.refreshInterval)
   const paused = options?.paused ?? false
 
   // Depend on the identity, not the object: the list re-syncs `selectedItem`
@@ -91,12 +90,10 @@ export function useResourceDetail<T>(
     load(false)
   }, [load, context])
 
-  useEffect(() => {
-    if (refreshInterval === "off" || paused) return
-    const ms = (refreshInterval as number) * 1000
-    const id = setInterval(() => load(true), ms)
-    return () => clearInterval(id)
-  }, [refreshInterval, paused, load, context])
+  usePolling(() => load(true), {
+    enabled: !paused,
+    restartKey: `${context ?? ""}/${namespace}/${name}`,
+  })
 
   return { detail, loading, error }
 }

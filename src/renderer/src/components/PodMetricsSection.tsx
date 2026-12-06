@@ -16,6 +16,7 @@ import {
 } from "../../../shared/quantity"
 import { Button } from "../../components/ui/Button"
 import { useAppStore } from "../../store/app.store"
+import { usePolling } from "../hooks/usePolling"
 import { K8sPodMetric } from "../types/k8s"
 
 interface DataPoint {
@@ -166,7 +167,6 @@ function MetricsServerUsage({
   podName: string
 }): JSX.Element {
   const selectedContext = useAppStore((s) => s.selectedContext)
-  const refreshInterval = useAppStore((s) => s.refreshInterval)
   const [metric, setMetric] = useState<K8sPodMetric | null>(null)
   const [unavailable, setUnavailable] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -201,11 +201,10 @@ function MetricsServerUsage({
     fetchMetric()
   }, [fetchMetric])
 
-  useEffect(() => {
-    if (refreshInterval === "off" || unavailable) return
-    const id = setInterval(fetchMetric, (refreshInterval as number) * 1000)
-    return () => clearInterval(id)
-  }, [refreshInterval, unavailable, fetchMetric])
+  usePolling(fetchMetric, {
+    enabled: !unavailable,
+    restartKey: `${namespace}/${podName}`,
+  })
 
   if (loading) {
     return (
@@ -277,15 +276,6 @@ export function PodMetricsSection({
   // The pod is in the selected context's cluster, so its series are in that
   // cluster's Prometheus.
   const selectedContext = useAppStore((s) => s.selectedContext)
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
-
-  function clearTimer(): void {
-    if (intervalRef.current !== null) {
-      clearInterval(intervalRef.current)
-      intervalRef.current = null
-    }
-  }
-
   async function fetchMetrics(): Promise<void> {
     setLoading(true)
     setError(null)
@@ -316,13 +306,14 @@ export function PodMetricsSection({
 
   useEffect(() => {
     fetchMetrics()
-    intervalRef.current = setInterval(() => {
-      fetchMetrics()
-    }, 60000)
-    return () => {
-      clearTimer()
-    }
   }, [selectedContext, namespace, podName])
+
+  // Prometheus history moves slowly; a minute apart is enough whatever the
+  // list refresh is set to.
+  usePolling(fetchMetrics, {
+    intervalMs: 60_000,
+    restartKey: `${selectedContext ?? ""}/${namespace}/${podName}`,
+  })
 
   if (loading) {
     return (

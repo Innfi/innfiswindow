@@ -9,6 +9,7 @@ import {
 } from "../../../shared/watch"
 import { normalizeIpcError } from "../../lib/ipc-error"
 import { useAppStore } from "../../store/app.store"
+import { usePolling } from "./usePolling"
 
 /** Watch-backed rows are addressed the way the store addresses a selected
  *  item: namespace (absent for a cluster-scoped kind like Node) plus name. */
@@ -252,21 +253,10 @@ export function useK8sResource<T>(
     load(false)
   }, [context, namespace, labelSelector, fieldSelector, watching, load])
 
-  useEffect(() => {
-    if (refreshInterval === "off" || paused || watching) return
-    const ms = (refreshInterval as number) * 1000
-    const id = setInterval(poll, ms)
-    return () => clearInterval(id)
-  }, [
-    refreshInterval,
-    paused,
-    poll,
-    context,
-    namespace,
-    labelSelector,
-    fieldSelector,
-    watching,
-  ])
+  usePolling(poll, {
+    enabled: !paused && !watching,
+    restartKey: `${context ?? ""}|${namespace ?? ""}|${labelSelector}|${fieldSelector}`,
+  })
 
   useEffect(() => {
     if (!watching || watch === undefined || paused) return

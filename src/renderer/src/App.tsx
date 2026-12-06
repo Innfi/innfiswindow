@@ -22,6 +22,7 @@ import {
   useAwsCredentialNotifications,
 } from "./hooks/useAwsCredentialNotifications"
 import { useColorScheme } from "./hooks/useColorScheme"
+import { usePolling } from "./hooks/usePolling"
 import { resourceViews } from "./resourceViews"
 
 function App(): JSX.Element {
@@ -85,17 +86,19 @@ function App(): JSX.Element {
     onReconnect: handleReconnect,
   })
 
-  // Periodically re-check credentials (cheap, local) and the live connection.
-  // Re-runs whenever the selected context changes.
+  // Re-check credentials (cheap, local) and the live connection now, whenever
+  // the selected context changes, and every 30s while the window is visible.
   useEffect(() => {
     runAwsCredCheck()
     runConnectionCheck()
-    const id = window.setInterval(() => {
+  }, [runAwsCredCheck, runConnectionCheck])
+  usePolling(
+    () => {
       runAwsCredCheck()
       runConnectionCheck()
-    }, 30000)
-    return () => window.clearInterval(id)
-  }, [runAwsCredCheck, runConnectionCheck])
+    },
+    { intervalMs: 30_000, restartKey: selectedContext ?? "" },
+  )
 
   // Ctrl/Cmd+B folds the tree sidebar, as in most editors. Not while typing:
   // the shell drawer (xterm) and YAML editor take keys through a textarea,

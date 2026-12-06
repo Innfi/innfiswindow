@@ -19,6 +19,7 @@ import {
 import { handleIpcError } from "../../lib/ipc-error"
 import { cn, formatAge } from "../../lib/utils"
 import { useAppStore } from "../../store/app.store"
+import { usePolling } from "../hooks/usePolling"
 import {
   K8sDaemonSetSummary,
   K8sDeploymentSummary,
@@ -97,7 +98,6 @@ export function OverviewView(): JSX.Element {
     (s) => s.alertMutes[selectedContext ?? ""] ?? NO_MUTES,
   )
   const setAlertMutes = useAppStore((s) => s.setAlertMutes)
-  const refreshInterval = useAppStore((s) => s.refreshInterval)
   const setSelectedResourceType = useAppStore((s) => s.setSelectedResourceType)
 
   const fetchAll = useCallback(
@@ -149,12 +149,9 @@ export function OverviewView(): JSX.Element {
     fetchAll()
   }, [fetchAll])
 
-  useEffect(() => {
-    if (refreshInterval === "off") return
-    const ms = (refreshInterval as number) * 1000
-    const id = setInterval(() => fetchAll(true), ms)
-    return () => clearInterval(id)
-  }, [refreshInterval, fetchAll])
+  usePolling(() => fetchAll(true), {
+    restartKey: `${selectedContext ?? ""}|${selectedNamespace ?? ""}`,
+  })
 
   // Worst-first list of what is actually broken, from the same objects the
   // cards below count.

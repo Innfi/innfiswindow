@@ -37,6 +37,7 @@ import {
 import { ResourceTitle } from "../../components/ui/ResourceTitle"
 import { cn, filterAnnotations, filterEntries } from "../../lib/utils"
 import { useAppStore } from "../../store/app.store"
+import { usePolling } from "../hooks/usePolling"
 import { useRecordHistory } from "../hooks/useRecordHistory"
 import { K8sNode } from "../types/k8s"
 import { RelatedResourcesSection } from "./RelatedResourcesSection"
@@ -702,7 +703,6 @@ function useNodeMetrics(): {
   unavailable: boolean
 } {
   const selectedContext = useAppStore((s) => s.selectedContext)
-  const refreshInterval = useAppStore((s) => s.refreshInterval)
   const [metrics, setMetrics] = useState<Map<string, NodeMetric>>(new Map())
   const [unavailable, setUnavailable] = useState(false)
   const selectedContextRef = useRef(selectedContext)
@@ -728,12 +728,7 @@ function useNodeMetrics(): {
     fetchMetrics()
   }, [selectedContext, fetchMetrics])
 
-  useEffect(() => {
-    if (refreshInterval === "off") return
-    const ms = (refreshInterval as number) * 1000
-    const id = setInterval(fetchMetrics, ms)
-    return () => clearInterval(id)
-  }, [refreshInterval, fetchMetrics])
+  usePolling(fetchMetrics, { restartKey: selectedContext ?? "" })
 
   return { metrics, unavailable }
 }

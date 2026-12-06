@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 
 import { useAppStore } from "../../store/app.store"
 import { K8sPodMetric } from "../types/k8s"
+import { usePolling } from "./usePolling"
 
 /**
  * Current pod usage from metrics-server, keyed `namespace/name`, refreshed on
@@ -19,7 +20,6 @@ export function usePodMetrics(): {
 } {
   const selectedContext = useAppStore((s) => s.selectedContext)
   const selectedNamespace = useAppStore((s) => s.selectedNamespace)
-  const refreshInterval = useAppStore((s) => s.refreshInterval)
 
   const [metrics, setMetrics] = useState<Map<string, K8sPodMetric>>(new Map())
   const [unavailable, setUnavailable] = useState(false)
@@ -52,11 +52,10 @@ export function usePodMetrics(): {
     fetchMetrics()
   }, [selectedContext, selectedNamespace, fetchMetrics])
 
-  useEffect(() => {
-    if (refreshInterval === "off" || unavailable) return
-    const id = setInterval(fetchMetrics, (refreshInterval as number) * 1000)
-    return () => clearInterval(id)
-  }, [refreshInterval, unavailable, fetchMetrics])
+  usePolling(fetchMetrics, {
+    enabled: !unavailable,
+    restartKey: `${selectedContext ?? ""}|${selectedNamespace ?? ""}`,
+  })
 
   return { metrics, unavailable }
 }

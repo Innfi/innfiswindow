@@ -1,6 +1,6 @@
 import { load as yamlLoad } from "js-yaml"
 import { ChevronDown, ChevronUp, Plus, X } from "lucide-react"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Button } from "../../components/ui/Button"
@@ -13,8 +13,13 @@ import { useRecordHistory } from "../hooks/useRecordHistory"
 import type { DryRunResult } from "../types/k8s"
 import { PodLogPanel } from "./PodLogPanel"
 import { PortForwardPanel } from "./PortForwardPanel"
-import { ShellPanel } from "./ShellPanel"
 import { YamlEditPanel } from "./YamlEditPanel"
+
+// The terminal (xterm and its stylesheet) loads with the first shell tab
+// rather than with the app.
+const ShellPanel = lazy(() =>
+  import("./ShellPanel").then((m) => ({ default: m.ShellPanel })),
+)
 
 const TABBAR_HEIGHT = 32
 const DEFAULT_DRAWER_HEIGHT = Math.round(window.innerHeight * 0.4)
@@ -158,9 +163,11 @@ function NewResourcePanel({ onClose }: { onClose: () => void }): JSX.Element {
 
 function DrawerPanel({
   tab,
+  visible,
   onClose,
 }: {
   tab: DrawerTab
+  visible: boolean
   onClose: () => void
 }): JSX.Element {
   switch (tab.type) {
@@ -173,20 +180,29 @@ function DrawerPanel({
           containers={tab.containers}
           contextName={tab.contextName}
           restored={tab.restored}
+          visible={visible}
         />
       )
     case "new-resource":
       return <NewResourcePanel onClose={onClose} />
     case "pod-shell":
       return (
-        <ShellPanel
-          sessionId={tab.sessionId}
-          namespace={tab.namespace}
-          podName={tab.podName}
-          containerName={tab.containerName}
-          contextName={tab.contextName}
-          restored={tab.restored}
-        />
+        <Suspense
+          fallback={
+            <p className="p-3 text-xs text-muted-foreground">
+              Loading terminal…
+            </p>
+          }
+        >
+          <ShellPanel
+            sessionId={tab.sessionId}
+            namespace={tab.namespace}
+            podName={tab.podName}
+            containerName={tab.containerName}
+            contextName={tab.contextName}
+            restored={tab.restored}
+          />
+        </Suspense>
       )
     case "yaml-edit":
       return <YamlEditPanel tab={tab} onClose={onClose} />
@@ -293,20 +309,22 @@ export function BottomDrawer(): JSX.Element {
       className="flex-1 min-h-0"
       style={{ display: isOpen && !collapsed ? "block" : "none" }}
     >
-      {[...drawerTabs, ...parkedTabs].map((tab) => (
-        <div
-          key={tab.id}
-          className="w-full h-full"
-          style={{
-            display:
-              tab.id === activeTabId && drawerTabs.includes(tab)
-                ? "block"
-                : "none",
-          }}
-        >
-          <DrawerPanel tab={tab} onClose={() => closeDrawerTab(tab.id)} />
-        </div>
-      ))}
+      {[...drawerTabs, ...parkedTabs].map((tab) => {
+        const shown = tab.id === activeTabId && drawerTabs.includes(tab)
+        return (
+          <div
+            key={tab.id}
+            className="w-full h-full"
+            style={{ display: shown ? "block" : "none" }}
+          >
+            <DrawerPanel
+              tab={tab}
+              visible={shown && isOpen && !collapsed}
+              onClose={() => closeDrawerTab(tab.id)}
+            />
+          </div>
+        )
+      })}
     </div>
   )
 

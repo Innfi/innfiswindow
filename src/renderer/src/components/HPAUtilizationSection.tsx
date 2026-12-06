@@ -13,6 +13,7 @@ import {
 import { metricIdentity } from "../../../shared/hpa"
 import { CollapsibleSection } from "../../components/ui/CollapsibleSection"
 import { useAppStore } from "../../store/app.store"
+import { usePolling } from "../hooks/usePolling"
 import { K8sHPA, K8sHPAResourceMetric } from "../types/k8s"
 
 /** Session-local history: the HPA API answers "what is it reading now", with
@@ -121,11 +122,7 @@ export function HPAUtilizationSection({ hpa }: { hpa: K8sHPA }): JSX.Element {
     sample()
   }, [sample])
 
-  useEffect(() => {
-    if (refreshInterval === "off") return
-    const id = setInterval(sample, (refreshInterval as number) * 1000)
-    return () => clearInterval(id)
-  }, [refreshInterval, sample])
+  usePolling(sample, { restartKey: `${namespace}/${name}` })
 
   const utilizationMetrics = live.resourceMetrics.filter(
     (m) => m.targetType === "Utilization",

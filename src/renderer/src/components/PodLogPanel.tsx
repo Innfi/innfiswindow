@@ -220,6 +220,9 @@ interface PodLogPanelProps {
    *  switch rather than following the kubeconfig's current one. */
   contextName?: string
   restored?: boolean
+  /** Whether the panel is on screen. A hidden panel keeps reading but holds
+   *  the lines back, so a background tab costs no renders. */
+  visible: boolean
 }
 
 export function PodLogPanel({
@@ -229,6 +232,7 @@ export function PodLogPanel({
   containers,
   contextName,
   restored,
+  visible,
 }: PodLogPanelProps): JSX.Element {
   const markTabReconnected = useAppStore((s) => s.markTabReconnected)
   const [sessionEnded, setSessionEnded] = useState(restored ?? false)
@@ -326,8 +330,23 @@ export function PodLogPanel({
     pendingRef.current = { single: [], merged: [] }
   }, [])
 
+  const visibleRef = useRef(visible)
+  visibleRef.current = visible
+
   const scheduleFlush = useCallback((): void => {
     if (flushHandleRef.current !== null) return
+    if (!visibleRef.current) {
+      // Hidden: keep only what the panel could show. One line past the cap,
+      // so the flush still trims and marks the older lines as dropped.
+      const pending = pendingRef.current
+      if (pending.single.length > MAX_LOG_LINES + 1) {
+        pending.single = pending.single.slice(-(MAX_LOG_LINES + 1))
+      }
+      if (pending.merged.length > MAX_LOG_LINES + 1) {
+        pending.merged = pending.merged.slice(-(MAX_LOG_LINES + 1))
+      }
+      return
+    }
     flushHandleRef.current = requestAnimationFrame(() => {
       flushHandleRef.current = null
       const { single, merged } = pendingRef.current
@@ -417,6 +436,11 @@ export function PodLogPanel({
       setSelectedContainer(prevContainerRef.current)
     }
   }
+
+  // Lines held back while hidden land as one batch when the panel is shown.
+  useEffect(() => {
+    if (visible) scheduleFlush()
+  }, [visible, scheduleFlush])
 
   // Subscribe to log data events
   useEffect(() => {

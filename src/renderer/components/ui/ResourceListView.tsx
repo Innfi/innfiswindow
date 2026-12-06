@@ -201,7 +201,9 @@ export function ResourceListView<T extends Namespaced, D = T>({
     if (!selectedItem || data.length === 0) return
     if (!detailGuard(selectedItem)) return
     const fresh = data.find((d) => sameItem(selectedItem, d))
-    if (!fresh) return
+    // A watched list keeps the same object for a row no event touched, so most
+    // ticks end here without serializing anything.
+    if (!fresh || fresh === selectedItem) return
     if (JSON.stringify(fresh) === JSON.stringify(selectedItem)) return
     setSelectedItem(fresh as object)
   }, [data])
