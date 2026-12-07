@@ -86,17 +86,6 @@ const { getKubeConfig, getContextClients, invalidateContext } =
     storageV1: storageV1Api,
   })
 
-// Export for use in other modules if needed
-export {
-  appsV1Api,
-  autoscalingV2Api,
-  batchV1Api,
-  coreV1Api,
-  kc,
-  networkingV1Api,
-  rbacV1Api,
-}
-
 let mainWindow: BrowserWindow | null = null
 const getMainWindow = (): BrowserWindow | null => mainWindow
 
